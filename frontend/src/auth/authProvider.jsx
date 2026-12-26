@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { login as loginService, logout as logoutService, refreshToken, getAccessToken, getRefreshToken } from './authService';
+import { login as loginService, logout as logoutService, refreshToken, getRefreshToken, getMe } from './authService';
 
 const AuthContext = createContext();
 
@@ -10,17 +10,16 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     const init = async () => {
       try {
-        const token = getAccessToken();
-        if (token) {
-          setUser({ token });
+        const refresh = getRefreshToken();
+
+        if (refresh) {
+          // El access token dura 5 minutos y puede estar vencido al recargar,
+          // por eso primero se renueva y después se piden los datos del usuario
+          await refreshToken();
+          const me = await getMe();
+          setUser(me);
         } else {
-          const refresh = getRefreshToken();
-          if (refresh) {
-            const newToken = await refreshToken();
-            setUser({ token: newToken });
-          } else {
-            setUser(null);
-          }
+          setUser(null);
         }
       } catch (err) {
         logoutService();
@@ -35,7 +34,9 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     await loginService(email, password);
-    setUser({ token: getAccessToken() });
+    // Con el token ya guardado, se piden los datos del usuario que inició sesión
+    const me = await getMe();
+    setUser(me);
   };
 
   const logout = () => {

@@ -28,5 +28,10 @@ export const refreshToken = async () => {
   return newAccess;
 };
 
+export const getMe = async () => {
+  const res = await api.get('usuarios/me/');
+  return res.data;
+};
+
 export const getAccessToken = () => localStorage.getItem(LS_TOKEN);
 export const getRefreshToken = () => localStorage.getItem(LS_REFRESH);
