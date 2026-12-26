@@ -7,7 +7,7 @@ export function DashboardAdmin() {
         <div className="flex h-screen">
             <SidebarAdmin/>
             <div className="flex flex-col flex-1">
-                <NavbarAdmin/>
+                <NavbarAdmin titulo="Dashboard"/>
                 <DashboardContent/>
                 {/* <FooterAdmin/> */}
             </div>
