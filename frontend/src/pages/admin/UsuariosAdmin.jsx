@@ -4,10 +4,12 @@ import {UsuariosContent} from '../../components/admin/UsuariosContentAdmin'
 
 export function UsuariosAdmin(){
     return(
-        <div className="bg blue-">
+        <div className="flex h-screen">
             <SidebarAdmin/>
-            <NavbarAdmin titulo="Usuarios"/>
-            <UsuariosContent />
+            <div className="flex flex-col flex-1 min-w-0">
+                <NavbarAdmin titulo="Usuarios"/>
+                <UsuariosContent />
+            </div>
         </div>
     )
 }
