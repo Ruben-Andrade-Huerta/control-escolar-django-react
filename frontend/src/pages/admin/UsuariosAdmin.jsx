@@ -6,7 +6,7 @@ export function UsuariosAdmin(){
     return(
         <div className="bg blue-">
             <SidebarAdmin/>
-            <NavbarAdmin/>
+            <NavbarAdmin titulo="Usuarios"/>
             <UsuariosContent />
         </div>
     )

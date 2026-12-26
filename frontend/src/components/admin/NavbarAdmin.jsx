@@ -67,18 +67,37 @@
 //   );
 // }
 
-export function NavbarAdmin() {
+import { useAuth } from "../../auth/authProvider";
+
+// Texto que se muestra en el badge según el rol que devuelve /api/usuarios/me/
+const NOMBRES_DE_ROL = {
+  admin: "Admin",
+  docente: "Docente",
+  alumno: "Alumno",
+};
+
+// Temporal: cuando exista el modelo CicloEscolar (Sprint 7) se pedirá a la API
+const CICLO_ESCOLAR = "Ciclo escolar 2025–2026";
+
+export function NavbarAdmin({ titulo }) {
+  const { user } = useAuth();
+
+  let rol = "";
+  if (user) {
+    rol = NOMBRES_DE_ROL[user.rol];
+  }
+
   return(
     <header className="h-15 bg-white border-b border-border-ccv flex items-center justify-between px-8 flex-shrink-0">
-      {/* 🔧 DINÁMICO: título de la sección activa */}
-      <h1 className="text-[17px] font-semibold text-text-ccv">Dashboard</h1>
+      {/* Título de la sección: lo manda cada página */}
+      <h1 className="text-[17px] font-semibold text-text-ccv">{titulo}</h1>
 
       <div className="flex items-center gap-3">
-        {/* 🔧 DINÁMICO: ciclo escolar activo */}
-        <h2 className="text-[12px] text-muted-ccv bg-bg-ccv border border-border-ccv px-[13px] py-[5px] rounded-[7px]">Ciclo escolar</h2>
+        {/* Ciclo escolar activo (temporal) */}
+        <h2 className="text-[12px] text-muted-ccv bg-bg-ccv border border-border-ccv px-[13px] py-[5px] rounded-[7px]">{CICLO_ESCOLAR}</h2>
 
-        {/* 🔧 DINÁMICO: rol del usuario autenticado */}
-        <h2 className="text-[11px] font-semibold text-white bg-primary-ccv px-3 py-[5px] rounded-[7px]">Rol</h2>
+        {/* Rol del usuario autenticado */}
+        <h2 className="text-[11px] font-semibold text-white bg-primary-ccv px-3 py-[5px] rounded-[7px]">{rol}</h2>
       </div>
     </header>
   );
