@@ -1,10 +1,12 @@
 from rest_framework import viewsets, status
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from django.db.models import Subquery, OuterRef, Prefetch
+from rest_framework.decorators import api_view, permission_classes
+from django.db.models import Subquery, OuterRef, Prefetch, Count, Q
 
 from .serializers import GrupoSerializer, AlumnoSerializer, DocenteSerializer, MateriaSerializer, MateriaAdminSerializer, GrupoMateriaSerializer
 from .models import Grupo, Materia, Alumno, Docente, GrupoMateria
+from usuarios.models import Usuario
 
 from usuarios.permissions import IsAdminRole, IsDocenteRole, IsAlumnoRole, ReadOnly
 
@@ -259,3 +261,82 @@ class GrupoMateriaView(viewsets.ModelViewSet):
         # if Asistencia.objects.filter(grupo=instance.grupo, materia=instance.materia, docente=instance.docente).exists():
         #     return Response({"detail": "No se puede eliminar: existen asistencias asociadas."}, status=status.HTTP_400_BAD_REQUEST)
         return super().destroy(request, *args, **kwargs)
+
+# ===============================================
+# Resumen para el Dashboard del admin
+# Una sola petición con todos los números, en lugar de pedir listas completas y contarlas en React.
+@api_view(['GET'])
+@permission_classes([IsAuthenticated, IsAdminRole])
+def resumen_dashboard(request):
+    # ----- Alumnos (usuarios con rol alumno) -----
+    alumnos = Usuario.objects.filter(rol='alumno')
+    alumnos_activos = alumnos.filter(is_active=True)
+    # Sin grupo: no tienen perfil Alumno, o lo tienen pero sin grupo. Q(...) | Q(...) = "o"
+    alumnos_sin_grupo = alumnos_activos.filter(Q(alumno__isnull=True) | Q(alumno__grupo__isnull=True))
+
+    # ----- Docentes (usuarios con rol docente) -----
+    docentes = Usuario.objects.filter(rol='docente')
+    docentes_activos = docentes.filter(is_active=True)
+
+    # ----- Grupos -----
+    grupos_activos = Grupo.objects.filter(is_active=True)
+    # El nivel depende del grado: 1–3 Secundaria, 4–6 Preparatoria (igual que Grupo.nivel())
+    grupos_secundaria = grupos_activos.filter(grado__lte=3)
+    grupos_preparatoria = grupos_activos.filter(grado__gte=4)
+
+    # ----- Materias -----
+    materias = Materia.objects.all()
+    materias_activas = materias.filter(is_active=True)
+
+    # ----- Alumnos por grupo (para la gráfica) -----
+    # annotate + Count: la base de datos cuenta los alumnos de cada grupo en una sola consulta
+    # (solo los alumnos cuyo usuario está activo)
+    grupos_con_conteo = grupos_activos.annotate(
+        total_alumnos=Count('alumno', filter=Q(alumno__usuario__is_active=True))
+    ).order_by('grado', 'letra', 'turno')
+
+    alumnos_por_grupo = []
+    for grupo in grupos_con_conteo:
+        alumnos_por_grupo.append({
+            'id': grupo.id,
+            'nombre': grupo.nombre,
+            'turno': grupo.turno,
+            'total_alumnos': grupo.total_alumnos,
+        })
+
+    # ----- Últimos usuarios registrados -----
+    ultimos = Usuario.objects.order_by('-date_joined', '-id')[:6]
+    ultimos_usuarios = []
+    for usuario in ultimos:
+        ultimos_usuarios.append({
+            'id': usuario.id,
+            'first_name': usuario.first_name,
+            'last_name': usuario.last_name,
+            'rol': usuario.rol,
+            'date_joined': usuario.date_joined,
+        })
+
+    return Response({
+        'alumnos': {
+            'total': alumnos.count(),
+            'activos': alumnos_activos.count(),
+            'sin_grupo': alumnos_sin_grupo.count(),
+        },
+        'docentes': {
+            'total': docentes.count(),
+            'activos': docentes_activos.count(),
+        },
+        'grupos': {
+            'total': Grupo.objects.count(),
+            'activos': grupos_activos.count(),
+            'secundaria': grupos_secundaria.count(),
+            'preparatoria': grupos_preparatoria.count(),
+        },
+        'materias': {
+            'total': materias.count(),
+            'activas': materias_activas.count(),
+            'inactivas': materias.count() - materias_activas.count(),
+        },
+        'alumnos_por_grupo': alumnos_por_grupo,
+        'ultimos_usuarios': ultimos_usuarios,
+    })
