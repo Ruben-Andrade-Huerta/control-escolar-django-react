@@ -47,6 +47,10 @@ export function obtenerMensajeErrorUsuario(error, mensajePorDefecto) {
   if (datosError.email) {
     return "Ya existe un usuario con ese correo.";
   }
+  // La contraseña puede tener varios problemas a la vez: se muestran todos juntos
+  if (datosError.password) {
+    return datosError.password.join(" ");
+  }
   return mensajePorDefecto;
 }
 
