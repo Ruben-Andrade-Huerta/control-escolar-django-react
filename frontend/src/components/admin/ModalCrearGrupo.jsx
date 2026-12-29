@@ -55,7 +55,14 @@ export function ModalCrearGrupo({ onClose, onGrupoCreado }) {
       onClose();
     } catch (error) {
       console.error(error);
-      setErrorServidor("No se pudo crear el grupo. Inténtalo de nuevo.");
+
+      // Si el backend explica el problema del nombre (por ejemplo, que ya existe), se muestra ese mensaje.
+      // DRF manda los errores así: { nombre: ["Ya existe un grupo ..."] }
+      let mensaje = "No se pudo crear el grupo. Inténtalo de nuevo.";
+      if (error.response && error.response.data && error.response.data.nombre) {
+        mensaje = error.response.data.nombre[0];
+      }
+      setErrorServidor(mensaje);
     }
   };
 

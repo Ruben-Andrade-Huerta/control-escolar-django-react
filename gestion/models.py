@@ -1,4 +1,5 @@
 from django.db import models
+from django.db.models.functions import Lower
 from usuarios.models import Usuario
 
 # Create your models here.
@@ -15,7 +16,17 @@ class Grupo(models.Model):
     grado = models.PositiveSmallIntegerField(choices=GRADOS) #1 al 6
     turno = models.CharField(max_length=20, choices=TURNOS)
     is_active = models.BooleanField(default=True)
-    
+
+    class Meta:
+        constraints = [
+            # No puede haber dos grupos con el mismo nombre en el mismo turno.
+            # Lower('nombre') hace que "Grupo 5A" y "grupo 5a" cuenten como el mismo.
+            models.UniqueConstraint(
+                Lower('nombre'),
+                'turno',
+                name='grupo_nombre_turno_unico',
+            ),
+        ]
     
     def nivel(self):
         if 1<= self.grado <=3:
