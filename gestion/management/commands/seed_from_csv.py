@@ -70,7 +70,7 @@ class Command(BaseCommand):
             'users_created':0, 'users_skipped':0,
             'grupos_created':0, 'materias_created':0, 'especialidades_created':0,
             'docentes_created':0, 'docentes_skipped':0,
-            'alumnos_created':0, 'alumnos_skipped':0,
+            'alumnos_created':0, 'alumnos_skipped':0, 'alumnos_grupo_asignado':0,
             'grupomateria_created':0, 'errors':0
         }
 
@@ -296,25 +296,35 @@ class Command(BaseCommand):
                                     summary['alumnos_skipped'] += 1
                                     continue
 
-                            # evitar duplicado
-                            if Alumno.objects.filter(usuario=usuario).exists():
-                                self.stderr.write(f"L{ i }: Alumno ya existe para usuario {email}. Saltando.")
-                                summary['alumnos_skipped'] += 1
-                                continue
-
                             matricula = (row.get('matricula') or '').strip()
+
+                            # Resolver el grupo. El CSV puede traer la columna "grupo" o "grupo_nombre"
+                            # (alumnos.csv usa "grupo"; antes solo se leía "grupo_nombre" y nadie quedaba con grupo)
+                            nombre_grupo = (row.get('grupo_nombre') or row.get('grupo') or '').strip()
                             grupo = None
                             if row.get('grupo_id'):
                                 try:
                                     grupo = Grupo.objects.get(pk=int(row.get('grupo_id')))
                                 except:
                                     grupo = None
-                            elif row.get('grupo_nombre'):
+                            elif nombre_grupo:
                                 try:
-                                    grupo = buscar_grupo_por_nombre(row.get('grupo_nombre').strip())
+                                    grupo = buscar_grupo_por_nombre(nombre_grupo)
                                 except Grupo.DoesNotExist:
-                                    self.stderr.write(f"L{ i }: Grupo {row.get('grupo_nombre')} no existe. Se crea Alumno sin grupo.")
+                                    self.stderr.write(f"L{ i }: Grupo {nombre_grupo} no existe. Alumno sin grupo.")
                                     grupo = None
+
+                            # Si el alumno ya existe, no se crea otra vez.
+                            # Pero si todavía no tiene grupo y el CSV trae uno, se le asigna.
+                            alumno_existente = Alumno.objects.filter(usuario=usuario).first()
+                            if alumno_existente:
+                                if alumno_existente.grupo is None and grupo is not None:
+                                    alumno_existente.grupo = grupo
+                                    alumno_existente.save()
+                                    summary['alumnos_grupo_asignado'] += 1
+                                else:
+                                    summary['alumnos_skipped'] += 1
+                                continue
 
                             alumno = Alumno(usuario=usuario, grupo=grupo, matricula=matricula)
                             try:

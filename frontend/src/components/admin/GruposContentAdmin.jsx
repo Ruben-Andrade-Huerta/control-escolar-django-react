@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-table";
 import { fetchGrupos } from "../../services/grupos";
 import { ModalCrearGrupo } from "./ModalCrearGrupo";
+import { ModalEditarGrupo } from "./ModalEditarGrupo";
 import { TURNOS, GRADOS, obtenerNivel, obtenerTextoIcono } from "./gruposHelpers";
 
 const GRUPOS_POR_PAGINA = 8;
@@ -149,6 +150,8 @@ function IconoOrden({ orden }) {
 export function GruposContent() {
   const [data, setData] = useState([]);
   const [showModal, setShowModal] = useState(false);
+  // Grupo al que se le hizo clic en la tabla (null = modal de editar cerrado)
+  const [grupoSeleccionado, setGrupoSeleccionado] = useState(null);
   const [sorting, setSorting] = useState([]);
 
   // Búsqueda y filtros
@@ -197,6 +200,17 @@ export function GruposContent() {
   // Cuando el modal crea un grupo, se agrega a la lista sin volver a pedirla al backend
   const agregarGrupo = (grupoCreado) => {
     setData([...data, grupoCreado]);
+  };
+
+  // Cuando el modal de editar guarda, se reemplaza ese grupo en la lista
+  const actualizarGrupo = (grupoActualizado) => {
+    const nuevaLista = data.map((grupo) => {
+      if (grupo.id === grupoActualizado.id) {
+        return grupoActualizado;
+      }
+      return grupo;
+    });
+    setData(nuevaLista);
   };
 
   // Al cambiar la búsqueda o un filtro, se regresa a la página 1
@@ -357,7 +371,8 @@ export function GruposContent() {
             {table.getRowModel().rows.map((row) => (
               <tr
                 key={row.id}
-                className="border-b border-[#f0f2f7] last:border-b-0 transition hover:bg-hover-ccv"
+                onClick={() => setGrupoSeleccionado(row.original)}
+                className="border-b border-[#f0f2f7] last:border-b-0 cursor-pointer transition hover:bg-hover-ccv"
               >
                 {row.getVisibleCells().map((cell) => (
                   <td key={cell.id} className="px-4 py-[13px] text-text-ccv align-middle">
@@ -421,6 +436,14 @@ export function GruposContent() {
         <ModalCrearGrupo
           onClose={() => setShowModal(false)}
           onGrupoCreado={agregarGrupo}
+        />
+      )}
+
+      {grupoSeleccionado && (
+        <ModalEditarGrupo
+          grupo={grupoSeleccionado}
+          onClose={() => setGrupoSeleccionado(null)}
+          onGrupoActualizado={actualizarGrupo}
         />
       )}
     </div>

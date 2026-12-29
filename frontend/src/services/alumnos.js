@@ -13,3 +13,16 @@ export const fetchAlumnos = async () => {
     }
 }
 
+
+// Alumnos de un solo grupo: GET gestion/alumnos/?grupo=<id>
+export const fetchAlumnosDeGrupo = async (grupoId) => {
+    try {
+        const response = await api.get('gestion/alumnos/', {
+            params: { grupo: grupoId },
+        });
+        return response.data;
+    } catch (error) {
+        console.error('Error al obtener los alumnos del grupo', error);
+        throw error;
+    }
+}

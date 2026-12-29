@@ -1,23 +1,36 @@
-// Popup que pide confirmación antes de desactivar o activar a un usuario.
+// Popup que pide confirmación antes de desactivar o activar algo (un usuario, un grupo...).
 // Sirve para las dos acciones: el texto y los colores cambian según el estado actual.
-export function PopupCambiarEstado({ usuario, onCancelar, onConfirmar, estaGuardando }) {
-  const nombreCompleto = `${usuario.first_name} ${usuario.last_name}`;
-
+//
+// Props:
+// - tipo: "usuario", "grupo"... (se usa en el título: "Desactivar grupo")
+// - nombre: lo que se muestra en negritas ("Juan Pérez", "5°A")
+// - estaActivo: true si hoy está activo (entonces la acción es desactivar)
+// - mensajeDesactivar / mensajeActivar: lo que pasa después de confirmar
+export function PopupCambiarEstado({
+  tipo,
+  nombre,
+  estaActivo,
+  mensajeDesactivar,
+  mensajeActivar,
+  onCancelar,
+  onConfirmar,
+  estaGuardando,
+}) {
   // Si está activo, la acción es desactivar; si está inactivo, es activar
-  const vaADesactivar = usuario.is_active;
+  const vaADesactivar = estaActivo;
 
-  let titulo = "Activar usuario";
+  let titulo = `Activar ${tipo}`;
   let textoBoton = "Activar";
   let colorPrincipal = "#0F6E56";
   let fondoIcono = "#E1F5EE";
-  let mensaje = "podrá iniciar sesión nuevamente en el sistema.";
+  let mensaje = mensajeActivar;
 
   if (vaADesactivar) {
-    titulo = "Desactivar usuario";
+    titulo = `Desactivar ${tipo}`;
     textoBoton = "Desactivar";
     colorPrincipal = "#854F0B";
     fondoIcono = "#FAEEDA";
-    mensaje = "ya no podrá iniciar sesión en el sistema. Su historial académico se conservará completamente.";
+    mensaje = mensajeDesactivar;
   }
 
   return (
@@ -57,7 +70,7 @@ export function PopupCambiarEstado({ usuario, onCancelar, onConfirmar, estaGuard
         {/* Mensaje */}
         <div className="px-6 py-5">
           <p className="text-[13px] text-[#444] leading-relaxed">
-            El usuario <strong>{nombreCompleto}</strong> {mensaje}
+            El {tipo} <strong>{nombre}</strong> {mensaje}
           </p>
         </div>
 

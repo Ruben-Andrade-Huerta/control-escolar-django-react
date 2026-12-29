@@ -271,7 +271,11 @@ export function ModalEditarUsuario({ usuario, onClose, onUsuarioActualizado }) {
       {/* Popup de confirmación (encima del modal) */}
       {mostrarPopupEstado && (
         <PopupCambiarEstado
-          usuario={usuario}
+          tipo="usuario"
+          nombre={nombreCompleto}
+          estaActivo={usuario.is_active}
+          mensajeDesactivar="ya no podrá iniciar sesión en el sistema. Su historial académico se conservará completamente."
+          mensajeActivar="podrá iniciar sesión nuevamente en el sistema."
           onCancelar={() => setMostrarPopupEstado(false)}
           onConfirmar={cambiarEstado}
           estaGuardando={cambiandoEstado}
