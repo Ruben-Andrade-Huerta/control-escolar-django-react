@@ -34,3 +34,13 @@ export const updateMateria = async (id, cambios) => {
     throw error;
   }
 };
+
+// DELETE: el backend solo lo permite si la materia nunca se asignó a un grupo
+export const deleteMateria = async (id) => {
+  try {
+    await api.delete(`${API_URL}${id}/`);
+  } catch (error) {
+    console.error("Error al eliminar materia", error);
+    throw error;
+  }
+};

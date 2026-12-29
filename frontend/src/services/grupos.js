@@ -34,3 +34,13 @@ export const updateGrupo = async (id, cambios) => {
     throw error;
   }
 };
+
+// DELETE: el backend solo lo permite si el grupo no tiene alumnos ni materias
+export const deleteGrupo = async (id) => {
+  try {
+    await api.delete(`${API_URL}${id}/`);
+  } catch (error) {
+    console.error("Error al eliminar grupo", error);
+    throw error;
+  }
+};

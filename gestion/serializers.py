@@ -5,11 +5,13 @@ from usuarios.serializers import UsuarioSerializer
 class GrupoSerializer(serializers.ModelSerializer):
     # Campo calculado: cuántos alumnos tiene el grupo (no existe en el modelo, se cuenta)
     total_alumnos = serializers.SerializerMethodField()
+    # Cuántas materias tiene asignadas (activas e inactivas). Sirve para saber si se puede eliminar
+    total_materias = serializers.SerializerMethodField()
 
     class Meta:
         model = Grupo
         # "nombre" es de solo lectura (editable=False en el modelo): se arma con grado y letra
-        fields = ['id', 'nombre', 'grado', 'letra', 'turno', 'is_active', 'total_alumnos']
+        fields = ['id', 'nombre', 'grado', 'letra', 'turno', 'is_active', 'total_alumnos', 'total_materias']
         # Se apaga la validación automática de DRF para la regla grado + letra + turno,
         # porque su mensaje sale en inglés; la hacemos nosotros en validate() con un mensaje claro
         validators = []
@@ -17,6 +19,10 @@ class GrupoSerializer(serializers.ModelSerializer):
     def get_total_alumnos(self, grupo):
         # alumno_set = todos los Alumno cuyo campo "grupo" apunta a este grupo
         return grupo.alumno_set.count()
+
+    def get_total_materias(self, grupo):
+        # grupomateria_set = todos los GrupoMateria de este grupo (también los inactivos)
+        return grupo.grupomateria_set.count()
 
     def validate(self, datos):
         # Al editar, si no mandan grado, letra o turno, se usan los que ya tiene el grupo
@@ -102,9 +108,16 @@ class MateriaAdminSerializer(MateriaSerializer):
     # Solo para el admin: en qué grupos se imparte la materia y con qué docente.
     # (Docentes y alumnos usan MateriaSerializer, que no incluye esta lista)
     asignaciones = serializers.SerializerMethodField()
+    # Todas las asignaciones, también las inactivas. Sirve para saber si se puede eliminar
+    total_asignaciones = serializers.SerializerMethodField()
 
     class Meta(MateriaSerializer.Meta):
-        fields = MateriaSerializer.Meta.fields + ['asignaciones']
+        fields = MateriaSerializer.Meta.fields + ['asignaciones', 'total_asignaciones']
+
+    def get_total_asignaciones(self, materia):
+        # Se cuenta con una consulta nueva y no con materia.grupomateria_set, porque la vista
+        # precarga solo las asignaciones activas, y aquí se necesitan todas
+        return GrupoMateria.objects.filter(materia=materia).count()
 
     def get_asignaciones(self, materia):
         asignaciones = []

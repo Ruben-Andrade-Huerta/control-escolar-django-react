@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { updateMateria } from "../../services/materias";
+import { updateMateria, deleteMateria } from "../../services/materias";
 import { obtenerColorMateria, obtenerInicialesMateria } from "./materiasHelpers";
 import { TURNOS } from "./gruposHelpers";
 import { PopupCambiarEstado } from "./PopupCambiarEstado";
+import { PopupEliminar } from "./PopupEliminar";
 
 // Clases que comparten todos los inputs del formulario (iguales a ModalCrearMateria)
 const CLASES_INPUT =
@@ -12,10 +13,12 @@ const CLASES_INPUT =
 const CLASES_LABEL =
   "text-[11px] font-semibold text-muted-ccv uppercase tracking-wider";
 
-export function ModalEditarMateria({ materia, onClose, onMateriaActualizada }) {
+export function ModalEditarMateria({ materia, onClose, onMateriaActualizada, onMateriaEliminada }) {
   const [errorServidor, setErrorServidor] = useState("");
   const [mostrarPopupEstado, setMostrarPopupEstado] = useState(false);
   const [cambiandoEstado, setCambiandoEstado] = useState(false);
+  const [mostrarPopupEliminar, setMostrarPopupEliminar] = useState(false);
+  const [eliminando, setEliminando] = useState(false);
 
   // El formulario empieza con los datos actuales de la materia
   const {
@@ -58,6 +61,14 @@ export function ModalEditarMateria({ materia, onClose, onMateriaActualizada }) {
   let textoCantidadGrupos = "";
   if (asignaciones.length > 0) {
     textoCantidadGrupos = `(${asignaciones.length})`;
+  }
+
+  // Eliminar protegido: solo si la materia nunca se asignó a un grupo.
+  // total_asignaciones cuenta también las inactivas (que no aparecen en la lista de abajo)
+  const sePuedeEliminar = materia.total_asignaciones === 0;
+  let razonNoEliminar = "";
+  if (!sePuedeEliminar) {
+    razonNoEliminar = `No se puede eliminar: está asignada a ${materia.total_asignaciones} grupo(s). Puedes desactivarla.`;
   }
 
   // Guardar cambios de nombre y clave
@@ -117,6 +128,30 @@ export function ModalEditarMateria({ materia, onClose, onMateriaActualizada }) {
     }
   };
 
+  // Se llama cuando el admin escribe ELIMINAR y confirma
+  const eliminarMateria = async () => {
+    try {
+      setEliminando(true);
+      setErrorServidor("");
+      await deleteMateria(materia.id);
+      onMateriaEliminada(materia.id);
+      setMostrarPopupEliminar(false);
+      onClose();
+    } catch (error) {
+      console.error(error);
+      setMostrarPopupEliminar(false);
+
+      // Si el backend no lo permitió, explica por qué en "detail"
+      let mensaje = "No se pudo eliminar la materia.";
+      if (error.response && error.response.data && error.response.data.detail) {
+        mensaje = error.response.data.detail;
+      }
+      setErrorServidor(mensaje);
+    } finally {
+      setEliminando(false);
+    }
+  };
+
   return (
     // Fragmento: el modal y el popup son hermanos (igual que en ModalEditarGrupo)
     <>
@@ -168,14 +203,31 @@ export function ModalEditarMateria({ materia, onClose, onMateriaActualizada }) {
                   <span style={{ backgroundColor: colorPuntoEstado }} className="w-2 h-2 rounded-full"></span>
                   <span className="text-[13px] font-medium text-text-ccv">{textoEstado}</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setMostrarPopupEstado(true)}
-                  className={`text-[12px] font-medium px-3 py-[5px] rounded-[7px] border bg-white cursor-pointer transition hover:bg-bg-ccv ${clasesBotonEstado}`}
-                >
-                  {textoBotonEstado}
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMostrarPopupEstado(true)}
+                    className={`text-[12px] font-medium px-3 py-[5px] rounded-[7px] border bg-white cursor-pointer transition hover:bg-bg-ccv ${clasesBotonEstado}`}
+                  >
+                    {textoBotonEstado}
+                  </button>
+                  {/* Eliminar: deshabilitado si tiene registros relacionados (ver razonNoEliminar) */}
+                  <button
+                    type="button"
+                    onClick={() => setMostrarPopupEliminar(true)}
+                    disabled={!sePuedeEliminar}
+                    title={razonNoEliminar}
+                    className="text-[12px] font-medium px-3 py-[5px] rounded-[7px] border border-[#f5c0b8] text-[#A32D2D] bg-white cursor-pointer transition hover:bg-[#FCEBEB] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white"
+                  >
+                    Eliminar
+                  </button>
+                </div>
               </div>
+
+              {/* Por qué no se puede eliminar */}
+              {!sePuedeEliminar && (
+                <p className="text-[11px] text-muted-ccv -mt-2">{razonNoEliminar}</p>
+              )}
 
               {/* Nombre */}
               <div className="flex flex-col gap-1.5">
@@ -302,6 +354,18 @@ export function ModalEditarMateria({ materia, onClose, onMateriaActualizada }) {
           onCancelar={() => setMostrarPopupEstado(false)}
           onConfirmar={cambiarEstado}
           estaGuardando={cambiandoEstado}
+        />
+      )}
+
+      {/* Popup para eliminar (pide escribir ELIMINAR) */}
+      {mostrarPopupEliminar && (
+        <PopupEliminar
+          tipo="materia"
+          articulo="La"
+          nombre={materia.nombre}
+          onCancelar={() => setMostrarPopupEliminar(false)}
+          onConfirmar={eliminarMateria}
+          estaEliminando={eliminando}
         />
       )}
     </>
