@@ -12,6 +12,7 @@ import { DashboardDocente } from './pages/docente/DashboardDocente'
 import { DashboardAlumno } from './pages/alumno/DashboardAlumno'
 import { CambiarPasswordObligatorio } from './pages/CambiarPasswordObligatorio'
 import { RUTA_CAMBIAR_PASSWORD } from './auth/rutasPorRol'
+import { ControlInactividad } from './components/comun/ControlInactividad'
 
 // Roles que pueden entrar a cada grupo de páginas (PrivateRoute manda a los demás a su propio inicio)
 const SOLO_ADMIN = ['admin'];
@@ -22,6 +23,8 @@ function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        {/* Vigila la inactividad en todas las páginas (solo actúa si hay sesión) */}
+        <ControlInactividad />
         <Routes>
           {/* "/" manda a la página de inicio del rol, o al login si no hay sesión */}
           <Route path='/' element={<RutaInicio />} />
