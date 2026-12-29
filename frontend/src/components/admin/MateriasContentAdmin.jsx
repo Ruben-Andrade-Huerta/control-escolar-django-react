@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-table";
 import { fetchMaterias } from "../../services/materias";
 import { ModalCrearMateria } from "./ModalCrearMateria";
+import { ModalEditarMateria } from "./ModalEditarMateria";
 import { obtenerColorMateria, obtenerInicialesMateria, textoParaBuscar } from "./materiasHelpers";
 
 const MATERIAS_POR_PAGINA = 8;
@@ -145,6 +146,8 @@ function IconoOrden({ orden }) {
 export function MateriasContent() {
   const [data, setData] = useState([]);
   const [showModal, setShowModal] = useState(false);
+  // Materia a la que se le hizo clic en la tabla (null = modal de editar cerrado)
+  const [materiaSeleccionada, setMateriaSeleccionada] = useState(null);
   const [sorting, setSorting] = useState([]);
 
   // Búsqueda y filtros
@@ -191,6 +194,17 @@ export function MateriasContent() {
   // Cuando el modal crea una materia, se agrega a la lista sin volver a pedirla al backend
   const agregarMateria = (materiaCreada) => {
     setData([...data, materiaCreada]);
+  };
+
+  // Cuando el modal de editar guarda, se reemplaza esa materia en la lista
+  const actualizarMateria = (materiaActualizada) => {
+    const nuevaLista = data.map((materia) => {
+      if (materia.id === materiaActualizada.id) {
+        return materiaActualizada;
+      }
+      return materia;
+    });
+    setData(nuevaLista);
   };
 
   // Al cambiar la búsqueda o un filtro, se regresa a la página 1
@@ -334,7 +348,8 @@ export function MateriasContent() {
             {table.getRowModel().rows.map((row) => (
               <tr
                 key={row.id}
-                className="border-b border-[#f0f2f7] last:border-b-0 transition hover:bg-hover-ccv"
+                onClick={() => setMateriaSeleccionada(row.original)}
+                className="border-b border-[#f0f2f7] last:border-b-0 cursor-pointer transition hover:bg-hover-ccv"
               >
                 {row.getVisibleCells().map((cell) => (
                   <td key={cell.id} className="px-4 py-[13px] text-text-ccv align-middle">
@@ -398,6 +413,14 @@ export function MateriasContent() {
         <ModalCrearMateria
           onClose={() => setShowModal(false)}
           onMateriaCreada={agregarMateria}
+        />
+      )}
+
+      {materiaSeleccionada && (
+        <ModalEditarMateria
+          materia={materiaSeleccionada}
+          onClose={() => setMateriaSeleccionada(null)}
+          onMateriaActualizada={actualizarMateria}
         />
       )}
     </div>
