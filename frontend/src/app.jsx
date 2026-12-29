@@ -5,6 +5,7 @@ import PrivateRoute from './routes/PrivateRoute';
 import {Login} from './pages/Login'
 import { DashboardAdmin } from "./pages/admin/DashboardAdmin";
 import {UsuariosAdmin} from './pages/admin/UsuariosAdmin'
+import { GruposAdmin } from './pages/admin/GruposAdmin'
 
 function App() {
   return (
@@ -22,6 +23,12 @@ function App() {
           <Route path='usuarios-admin' element={
               <PrivateRoute>
                 <UsuariosAdmin />
+              </PrivateRoute>
+            }
+          />
+          <Route path='/admin/grupos' element={
+              <PrivateRoute>
+                <GruposAdmin />
               </PrivateRoute>
             }
           />
