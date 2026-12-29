@@ -40,6 +40,10 @@ const MENU_ADMIN = [
       { label: "Periodos", path: "/admin/periodos", icon: CalendarDaysIcon, disponible: false },
     ],
   },
+  {
+    section: "Cuenta",
+    items: [{ label: "Mi perfil", path: "/perfil", icon: UserCircleIcon, disponible: true }],
+  },
 ];
 
 const MENU_DOCENTE = [
@@ -58,7 +62,7 @@ const MENU_DOCENTE = [
   },
   {
     section: "Cuenta",
-    items: [{ label: "Mi perfil", path: "/perfil", icon: UserCircleIcon, disponible: false }],
+    items: [{ label: "Mi perfil", path: "/perfil", icon: UserCircleIcon, disponible: true }],
   },
 ];
 
@@ -77,7 +81,7 @@ const MENU_ALUMNO = [
   },
   {
     section: "Cuenta",
-    items: [{ label: "Mi perfil", path: "/perfil", icon: UserCircleIcon, disponible: false }],
+    items: [{ label: "Mi perfil", path: "/perfil", icon: UserCircleIcon, disponible: true }],
   },
 ];
 
