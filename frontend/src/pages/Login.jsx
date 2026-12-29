@@ -94,6 +94,19 @@ export function Login() {
                 </div>
               )}
 
+              {/* Aviso cuando la sesión se cerró por inactividad */}
+              {motivoCierre === 'inactividad' && !loginError && (
+                <div className="flex items-center gap-2 px-4 py-3 bg-[#E6F1FB] border border-[#B5D4F4] rounded-lg">
+                  <svg className="w-4 h-4 text-[#185FA5] flex-shrink-0" viewBox="0 0 16 16" fill="none">
+                    <circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="1.3" />
+                    <path d="M8 5v3.5l2 2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+                  </svg>
+                  <span className="text-[12px] text-[#185FA5] font-medium">
+                    Tu sesión se cerró por inactividad. Vuelve a iniciar sesión.
+                  </span>
+                </div>
+              )}
+
               {/* Error general */}
               {loginError && (
                 <div className="flex items-center gap-2 px-4 py-3 bg-[#FCEBEB] border border-[#f5c0b8] rounded-lg">

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { login as loginService, logout as logoutService, refreshToken, getRefreshToken, getMe } from './authService';
 import { configurarCierreDeSesion } from '../api/axios';
 
@@ -8,8 +8,9 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Por qué se cerró la sesión la última vez: null (la cerró el usuario o no ha iniciado)
-  // o "expirada" (el token venció). La pantalla de login lo usa para mostrar un aviso.
+  // Por qué se cerró la sesión la última vez: null (la cerró el usuario o no ha iniciado),
+  // "expirada" (el token venció) o "inactividad" (pasó mucho tiempo sin usar el sistema).
+  // La pantalla de login lo usa para mostrar un aviso.
   const [motivoCierre, setMotivoCierre] = useState(null);
 
   useEffect(() => {
@@ -71,6 +72,15 @@ export const AuthProvider = ({ children }) => {
     setMotivoCierre(null);
   };
 
+  // Cierre automático por no usar el sistema (lo llama ControlInactividad).
+  // useCallback hace que sea SIEMPRE la misma función entre renders: ControlInactividad la usa
+  // dentro de un useEffect, y si cambiara en cada render, su contador se reiniciaría sin razón.
+  const cerrarSesionPorInactividad = useCallback(() => {
+    logoutService();
+    setUser(null);
+    setMotivoCierre("inactividad");
+  }, []);
+
   // Auto-refresh (Cada 4 minutos)
   useEffect(() => {
     const interval = setInterval(async () => {
@@ -90,7 +100,7 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, recargarUsuario, isAuthenticated: !!user, isLoading, motivoCierre }}>
+    <AuthContext.Provider value={{ user, login, logout, recargarUsuario, cerrarSesionPorInactividad, isAuthenticated: !!user, isLoading, motivoCierre }}>
       {children}
     </AuthContext.Provider>
   );
