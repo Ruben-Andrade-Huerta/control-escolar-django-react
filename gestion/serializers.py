@@ -46,10 +46,93 @@ class GrupoSerializer(serializers.ModelSerializer):
         return datos
         
 class MateriaSerializer(serializers.ModelSerializer):
-    class Meta: 
+    class Meta:
         model = Materia
         fields = ['id', 'nombre', 'clave', 'is_active']
-        
+        # Se apaga la validación automática de "clave única" porque su mensaje sale en inglés;
+        # la hacemos nosotros en validate_clave() con un mensaje claro
+        # error_messages: mensajes en español cuando el campo llega vacío o no llega
+        extra_kwargs = {
+            'nombre': {
+                'error_messages': {
+                    'blank': 'El nombre de la materia es obligatorio.',
+                    'required': 'El nombre de la materia es obligatorio.',
+                },
+            },
+            'clave': {
+                'validators': [],
+                'error_messages': {
+                    'blank': 'La clave es obligatoria.',
+                    'required': 'La clave es obligatoria.',
+                },
+            },
+        }
+
+    def validate_nombre(self, nombre):
+        # Quita espacios al inicio y al final
+        nombre = nombre.strip()
+        if not nombre:
+            raise serializers.ValidationError('El nombre de la materia es obligatorio.')
+
+        # No puede haber dos materias con el mismo nombre (sin importar mayúsculas)
+        repetidas = Materia.objects.filter(nombre__iexact=nombre)
+        if self.instance:
+            repetidas = repetidas.exclude(pk=self.instance.pk)
+        if repetidas.exists():
+            raise serializers.ValidationError(f'Ya existe la materia {nombre}.')
+
+        return nombre
+
+    def validate_clave(self, clave):
+        # La clave siempre se guarda sin espacios y en mayúsculas: "mat01 " → "MAT01"
+        clave = clave.strip().upper()
+        if not clave:
+            raise serializers.ValidationError('La clave es obligatoria.')
+
+        repetidas = Materia.objects.filter(clave__iexact=clave)
+        if self.instance:
+            repetidas = repetidas.exclude(pk=self.instance.pk)
+        if repetidas.exists():
+            raise serializers.ValidationError(f'Ya existe una materia con la clave {clave}.')
+
+        return clave
+
+
+class MateriaAdminSerializer(MateriaSerializer):
+    # Solo para el admin: en qué grupos se imparte la materia y con qué docente.
+    # (Docentes y alumnos usan MateriaSerializer, que no incluye esta lista)
+    asignaciones = serializers.SerializerMethodField()
+
+    class Meta(MateriaSerializer.Meta):
+        fields = MateriaSerializer.Meta.fields + ['asignaciones']
+
+    def get_asignaciones(self, materia):
+        asignaciones = []
+
+        # grupomateria_set = todos los GrupoMateria que apuntan a esta materia
+        # (la vista ya los trae cargados con prefetch_related para no hacer una consulta por materia)
+        for grupo_materia in materia.grupomateria_set.all():
+            if not grupo_materia.is_active:
+                continue
+
+            grupo = grupo_materia.grupo
+            usuario_docente = grupo_materia.docente.usuario
+            nombre_docente = f"{usuario_docente.first_name} {usuario_docente.last_name}".strip()
+
+            asignaciones.append({
+                'id': grupo_materia.id,
+                'grupo': grupo.id,
+                'grupo_nombre': grupo.nombre,
+                'grado': grupo.grado,
+                'letra': grupo.letra,
+                'turno': grupo.turno,
+                'docente': nombre_docente,
+            })
+
+        # Ordenadas por grado y letra: 1°A, 1°B, 2°A...
+        asignaciones.sort(key=lambda asignacion: (asignacion['grado'], asignacion['letra']))
+        return asignaciones
+
 class DocenteSerializer(serializers.ModelSerializer):
     class Meta:
         model = Docente
