@@ -13,6 +13,7 @@ import { DashboardAlumno } from './pages/alumno/DashboardAlumno'
 import { CambiarPasswordObligatorio } from './pages/CambiarPasswordObligatorio'
 import { RUTA_CAMBIAR_PASSWORD } from './auth/rutasPorRol'
 import { ControlInactividad } from './components/comun/ControlInactividad'
+import { Perfil } from './pages/Perfil'
 
 // Roles que pueden entrar a cada grupo de páginas (PrivateRoute manda a los demás a su propio inicio)
 const SOLO_ADMIN = ['admin'];
@@ -34,6 +35,14 @@ function App() {
           <Route path={RUTA_CAMBIAR_PASSWORD} element={
               <PrivateRoute permitirPasswordTemporal={true}>
                 <CambiarPasswordObligatorio />
+              </PrivateRoute>
+            }
+          />
+
+          {/* Mi perfil (cualquier rol) */}
+          <Route path='/perfil' element={
+              <PrivateRoute>
+                <Perfil />
               </PrivateRoute>
             }
           />

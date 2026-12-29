@@ -23,6 +23,7 @@ export function FormCambiarPassword({ etiquetaActual, textoBoton, onPasswordCamb
     handleSubmit,
     watch,
     setError,
+    reset,
     formState: { errors, isSubmitting },
   } = useForm({
     defaultValues: {
@@ -36,6 +37,8 @@ export function FormCambiarPassword({ etiquetaActual, textoBoton, onPasswordCamb
     try {
       setErrorServidor("");
       await cambiarMiPassword(datos.password_actual, datos.password_nueva);
+      // Se vacían los campos: en el perfil el usuario se queda en la misma página
+      reset();
       await onPasswordCambiada();
     } catch (error) {
       console.error(error);
