@@ -10,6 +10,9 @@ import {
   Squares2X2Icon,
 } from "@heroicons/react/24/outline";
 import { useNavigate, useLocation } from "react-router-dom";
+import { useAuth } from "../../auth/authProvider";
+import { BotonCerrarSesion } from "../comun/BotonCerrarSesion";
+import { ROLES, obtenerIniciales } from "./usuariosHelpers";
 
 // Datos de navegacion-----
 
@@ -55,7 +58,10 @@ function NavSection({ label }) {
   );
 }
 
-function NavItem({ label, icon: Icon, active, onClick }) {
+function NavItem({ label, icon, active, onClick }) {
+  // En JSX un componente debe empezar con mayúscula, por eso el ícono se guarda como "Icon"
+  const Icon = icon;
+
   return (
     <li
       onClick={onClick}
@@ -78,11 +84,20 @@ export function SidebarAdmin() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
-  const usuario = {
-    nombre: "Ruben Andrade",
-    rol: "Administrador",
-    iniciales: "RA",
-  };
+  // Usuario que inició sesión (llega de /me a través del AuthProvider)
+  const { user } = useAuth();
+
+  let nombreCompleto = "";
+  let iniciales = "";
+  let textoRol = "";
+  if (user) {
+    nombreCompleto = `${user.first_name} ${user.last_name}`;
+    iniciales = obtenerIniciales(user);
+    textoRol = user.rol;
+    if (ROLES[user.rol]) {
+      textoRol = ROLES[user.rol].texto;
+    }
+  }
 
   return (
     <aside className="w-[230px] min-w-[230px] h-screen bg-primary-ccv flex flex-col">
@@ -102,7 +117,8 @@ export function SidebarAdmin() {
       </div>
 
       {/* {Sections} */}
-      <nav className="">
+      {/* flex-1: la navegación ocupa el espacio libre y empuja el pie hasta abajo */}
+      <nav className="flex-1 overflow-y-auto">
         {NAV_ITEMS.map((group) => (
           <div key={group.section}>
             <NavSection label={group.section} />
@@ -120,6 +136,18 @@ export function SidebarAdmin() {
           </div>
         ))}
       </nav>
+
+      {/* Pie: usuario que inició sesión y botón para salir */}
+      <div className="px-4 py-4 border-t border-white/[0.08] flex items-center gap-2.5">
+        <div className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center text-[11px] font-semibold text-white flex-shrink-0">
+          {iniciales}
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-[12px] font-medium text-white truncate">{nombreCompleto}</p>
+          <p className="text-[10px] text-white/45">{textoRol}</p>
+        </div>
+        <BotonCerrarSesion variante="oscuro" />
+      </div>
     </aside>
   );
 }

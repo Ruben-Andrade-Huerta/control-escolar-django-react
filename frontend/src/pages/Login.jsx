@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '../auth/authProvider';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Navigate } from 'react-router-dom';
+import { obtenerRutaInicio } from '../auth/rutasPorRol';
 
 export function Login() {
   const { register, handleSubmit, formState: { errors } } = useForm();
-  const { login } = useAuth();
+  const { login, user, isAuthenticated, motivoCierre } = useAuth();
   const navigate = useNavigate();
   const [loginError, setLoginError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -14,8 +15,15 @@ export function Login() {
     try {
       setLoginError('');
       setIsLoading(true);
-      await login(data.email, data.password);
-      navigate('/dashboard-admin');
+      const usuario = await login(data.email, data.password);
+
+      // Cada rol tiene su propia página de inicio
+      const rutaInicio = obtenerRutaInicio(usuario.rol);
+      if (rutaInicio === null) {
+        setLoginError('Tu cuenta no tiene un rol válido. Contacta al administrador.');
+        return;
+      }
+      navigate(rutaInicio);
     } catch (error) {
       console.error(error);
       setLoginError('Correo o contraseña incorrectos.');
@@ -23,6 +31,14 @@ export function Login() {
       setIsLoading(false);
     }
   };
+
+  // Si ya hay sesión (por ejemplo, alguien escribe /login a mano), se manda a su página de inicio
+  if (isAuthenticated) {
+    const rutaInicio = obtenerRutaInicio(user.rol);
+    if (rutaInicio !== null) {
+      return <Navigate to={rutaInicio} replace />;
+    }
+  }
 
   return (
     <main className="min-h-screen bg-[#f4f6fa] flex items-center justify-center px-4">
@@ -64,6 +80,19 @@ export function Login() {
             </div>
 
             <form onSubmit={handleSubmit(onSubmitform)} className="flex flex-col gap-4">
+
+              {/* Aviso cuando la sesión se cerró porque el token venció */}
+              {motivoCierre === 'expirada' && !loginError && (
+                <div className="flex items-center gap-2 px-4 py-3 bg-[#FAEEDA] border border-[#f5ddb8] rounded-lg">
+                  <svg className="w-4 h-4 text-[#854F0B] flex-shrink-0" viewBox="0 0 16 16" fill="none">
+                    <circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="1.3" />
+                    <path d="M8 5v3.5l2 2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+                  </svg>
+                  <span className="text-[12px] text-[#854F0B] font-medium">
+                    Tu sesión expiró. Vuelve a iniciar sesión.
+                  </span>
+                </div>
+              )}
 
               {/* Error general */}
               {loginError && (

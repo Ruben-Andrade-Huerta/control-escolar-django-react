@@ -1,44 +1,74 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './auth/authProvider';
 import PrivateRoute from './routes/PrivateRoute';
+import RutaInicio from './routes/RutaInicio';
 import {Login} from './pages/Login'
 import { DashboardAdmin } from "./pages/admin/DashboardAdmin";
 import {UsuariosAdmin} from './pages/admin/UsuariosAdmin'
 import { GruposAdmin } from './pages/admin/GruposAdmin'
 import { MateriasAdmin } from './pages/admin/MateriasAdmin'
+import { DashboardDocente } from './pages/docente/DashboardDocente'
+import { DashboardAlumno } from './pages/alumno/DashboardAlumno'
+
+// Roles que pueden entrar a cada grupo de páginas (PrivateRoute manda a los demás a su propio inicio)
+const SOLO_ADMIN = ['admin'];
+const SOLO_DOCENTE = ['docente'];
+const SOLO_ALUMNO = ['alumno'];
 
 function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
         <Routes>
-          <Route path='/' element={<Navigate to='/login'/>}/>
+          {/* "/" manda a la página de inicio del rol, o al login si no hay sesión */}
+          <Route path='/' element={<RutaInicio />} />
           <Route path="/login" element={<Login />} />
+
+          {/* ---------- Admin ---------- */}
           <Route path="/dashboard-admin" element={
-              <PrivateRoute>
+              <PrivateRoute rolesPermitidos={SOLO_ADMIN}>
                 <DashboardAdmin />
               </PrivateRoute>
             }
           />
-          <Route path='usuarios-admin' element={
-              <PrivateRoute>
+          <Route path='/usuarios-admin' element={
+              <PrivateRoute rolesPermitidos={SOLO_ADMIN}>
                 <UsuariosAdmin />
               </PrivateRoute>
             }
           />
           <Route path='/admin/grupos' element={
-              <PrivateRoute>
+              <PrivateRoute rolesPermitidos={SOLO_ADMIN}>
                 <GruposAdmin />
               </PrivateRoute>
             }
           />
           <Route path='/admin/materias' element={
-              <PrivateRoute>
+              <PrivateRoute rolesPermitidos={SOLO_ADMIN}>
                 <MateriasAdmin />
               </PrivateRoute>
             }
           />
+
+          {/* ---------- Docente ---------- */}
+          <Route path='/docente' element={
+              <PrivateRoute rolesPermitidos={SOLO_DOCENTE}>
+                <DashboardDocente />
+              </PrivateRoute>
+            }
+          />
+
+          {/* ---------- Alumno ---------- */}
+          <Route path='/alumno' element={
+              <PrivateRoute rolesPermitidos={SOLO_ALUMNO}>
+                <DashboardAlumno />
+              </PrivateRoute>
+            }
+          />
+
+          {/* Cualquier otra dirección: a la página de inicio (o al login) */}
+          <Route path='*' element={<RutaInicio />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>
