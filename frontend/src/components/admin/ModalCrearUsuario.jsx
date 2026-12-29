@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { registerUser } from "../../services/usuarios";
+import { CamposAlumno } from "./CamposAlumno";
+import { convertirGrupo } from "./gruposHelpers";
 
 // Opciones de rol que se muestran como tarjetas (igual que en el mockup)
 const OPCIONES_DE_ROL = [
@@ -92,6 +94,12 @@ export function ModalCrearUsuario({ onClose, onUsuarioCreado }) {
       password: datos.password,
     };
 
+    // Si es alumno, también se manda su perfil: matrícula y grupo
+    if (datos.rol === "alumno") {
+      nuevoUsuario.matricula = datos.matricula;
+      nuevoUsuario.grupo = convertirGrupo(datos.grupo);
+    }
+
     try {
       setErrorServidor("");
       const usuarioCreado = await registerUser(nuevoUsuario);
@@ -99,9 +107,18 @@ export function ModalCrearUsuario({ onClose, onUsuarioCreado }) {
       onClose();
     } catch (error) {
       console.error(error);
-      setErrorServidor(
-        "No se pudo crear el usuario. Revisa que el correo no esté registrado."
-      );
+
+      // Mensaje según lo que responda el backend
+      let mensaje = "No se pudo crear el usuario. Inténtalo de nuevo.";
+      if (error.response && error.response.data) {
+        const datosError = error.response.data;
+        if (datosError.matricula) {
+          mensaje = datosError.matricula[0];
+        } else if (datosError.email) {
+          mensaje = "Ya existe un usuario con ese correo.";
+        }
+      }
+      setErrorServidor(mensaje);
     }
   };
 
@@ -336,6 +353,11 @@ export function ModalCrearUsuario({ onClose, onUsuarioCreado }) {
                 })}
               </div>
             </div>
+
+            {/* Matrícula y grupo: solo cuando el rol elegido es Alumno */}
+            {rolSeleccionado === "alumno" && (
+              <CamposAlumno register={register} errors={errors} grupoActual={null} />
+            )}
           </div>
 
           {/* Pie */}
