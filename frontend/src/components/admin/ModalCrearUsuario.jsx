@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { registerUser } from "../../services/usuarios";
 import { CamposAlumno } from "./CamposAlumno";
+import { CamposDocente } from "./CamposDocente";
+import { obtenerMensajeErrorUsuario } from "./usuariosHelpers";
 import { convertirGrupo } from "./gruposHelpers";
 
 // Opciones de rol que se muestran como tarjetas (igual que en el mockup)
@@ -100,6 +102,12 @@ export function ModalCrearUsuario({ onClose, onUsuarioCreado }) {
       nuevoUsuario.grupo = convertirGrupo(datos.grupo);
     }
 
+    // Si es docente, su perfil: número de empleado y cédula (la cédula puede ir vacía)
+    if (datos.rol === "docente") {
+      nuevoUsuario.numero_empleado = datos.numero_empleado;
+      nuevoUsuario.cedula = datos.cedula;
+    }
+
     try {
       setErrorServidor("");
       const usuarioCreado = await registerUser(nuevoUsuario);
@@ -108,16 +116,8 @@ export function ModalCrearUsuario({ onClose, onUsuarioCreado }) {
     } catch (error) {
       console.error(error);
 
-      // Mensaje según lo que responda el backend
-      let mensaje = "No se pudo crear el usuario. Inténtalo de nuevo.";
-      if (error.response && error.response.data) {
-        const datosError = error.response.data;
-        if (datosError.matricula) {
-          mensaje = datosError.matricula[0];
-        } else if (datosError.email) {
-          mensaje = "Ya existe un usuario con ese correo.";
-        }
-      }
+      // Mensaje según lo que responda el backend (ver usuariosHelpers.js)
+      const mensaje = obtenerMensajeErrorUsuario(error, "No se pudo crear el usuario. Inténtalo de nuevo.");
       setErrorServidor(mensaje);
     }
   };
@@ -357,6 +357,11 @@ export function ModalCrearUsuario({ onClose, onUsuarioCreado }) {
             {/* Matrícula y grupo: solo cuando el rol elegido es Alumno */}
             {rolSeleccionado === "alumno" && (
               <CamposAlumno register={register} errors={errors} grupoActual={null} />
+            )}
+
+            {/* Número de empleado y cédula: solo cuando el rol elegido es Docente */}
+            {rolSeleccionado === "docente" && (
+              <CamposDocente register={register} errors={errors} numeroObligatorio={true} />
             )}
           </div>
 

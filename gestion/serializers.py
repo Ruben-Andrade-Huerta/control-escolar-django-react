@@ -149,7 +149,7 @@ class MateriaAdminSerializer(MateriaSerializer):
 class DocenteSerializer(serializers.ModelSerializer):
     class Meta:
         model = Docente
-        fields = ['id', 'usuario', 'cedula', 'especialidades']
+        fields = ['id', 'usuario', 'numero_empleado', 'cedula', 'especialidades']
         
 class AlumnoSerializer(serializers.ModelSerializer):
 

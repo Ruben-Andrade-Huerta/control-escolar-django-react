@@ -3,9 +3,10 @@ import { useForm } from "react-hook-form";
 import dayjs from "dayjs";
 import { updateUser } from "../../services/usuarios";
 import { useAuth } from "../../auth/authProvider";
-import { ROLES, obtenerIniciales, obtenerColorAvatar } from "./usuariosHelpers";
+import { ROLES, obtenerIniciales, obtenerColorAvatar, obtenerMensajeErrorUsuario } from "./usuariosHelpers";
 import { PopupCambiarEstado } from "./PopupCambiarEstado";
 import { CamposAlumno } from "./CamposAlumno";
+import { CamposDocente } from "./CamposDocente";
 import { convertirGrupo } from "./gruposHelpers";
 
 // Clases que comparten todos los inputs del formulario (iguales a ModalCrearUsuario)
@@ -37,6 +38,29 @@ export function ModalEditarUsuario({ usuario, onClose, onUsuarioActualizado }) {
     }
   }
 
+  // Perfil de docente (null si no es docente o si todavía no tiene perfil)
+  const esDocente = usuario.rol === "docente";
+  const perfilDocente = usuario.perfil_docente;
+
+  // Valores iniciales. Los inputs trabajan con texto: un null del backend se convierte en ""
+  let numeroEmpleadoInicial = "";
+  let cedulaInicial = "";
+  if (perfilDocente) {
+    if (perfilDocente.numero_empleado) {
+      numeroEmpleadoInicial = perfilDocente.numero_empleado;
+    }
+    if (perfilDocente.cedula) {
+      cedulaInicial = perfilDocente.cedula;
+    }
+  }
+
+  // El número es obligatorio si el docente aún no tiene perfil (se le va a crear)
+  // o si ya tenía número (para que no se borre por accidente)
+  let numeroObligatorio = false;
+  if (!perfilDocente || numeroEmpleadoInicial !== "") {
+    numeroObligatorio = true;
+  }
+
   // El formulario empieza con los datos actuales del usuario
   const {
     register,
@@ -49,6 +73,8 @@ export function ModalEditarUsuario({ usuario, onClose, onUsuarioActualizado }) {
       email: usuario.email,
       matricula: matriculaInicial,
       grupo: grupoInicial,
+      numero_empleado: numeroEmpleadoInicial,
+      cedula: cedulaInicial,
     },
   });
 
@@ -92,6 +118,11 @@ export function ModalEditarUsuario({ usuario, onClose, onUsuarioActualizado }) {
       cambios.grupo = convertirGrupo(datos.grupo);
     }
 
+    if (esDocente) {
+      cambios.numero_empleado = datos.numero_empleado;
+      cambios.cedula = datos.cedula;
+    }
+
     try {
       setErrorServidor("");
       const usuarioActualizado = await updateUser(usuario.id, cambios);
@@ -100,16 +131,8 @@ export function ModalEditarUsuario({ usuario, onClose, onUsuarioActualizado }) {
     } catch (error) {
       console.error(error);
 
-      // Mensaje según lo que responda el backend
-      let mensaje = "No se pudieron guardar los cambios.";
-      if (error.response && error.response.data) {
-        const datosError = error.response.data;
-        if (datosError.matricula) {
-          mensaje = datosError.matricula[0];
-        } else if (datosError.email) {
-          mensaje = "Ya existe un usuario con ese correo.";
-        }
-      }
+      // Mensaje según lo que responda el backend (ver usuariosHelpers.js)
+      const mensaje = obtenerMensajeErrorUsuario(error, "No se pudieron guardar los cambios.");
       setErrorServidor(mensaje);
     }
   };
@@ -277,6 +300,11 @@ export function ModalEditarUsuario({ usuario, onClose, onUsuarioActualizado }) {
               {/* Matrícula y grupo: solo para alumnos */}
               {esAlumno && (
                 <CamposAlumno register={register} errors={errors} grupoActual={grupoActual} />
+              )}
+
+              {/* Número de empleado y cédula: solo para docentes */}
+              {esDocente && (
+                <CamposDocente register={register} errors={errors} numeroObligatorio={numeroObligatorio} />
               )}
             </div>
 

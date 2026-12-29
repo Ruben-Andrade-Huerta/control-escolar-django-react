@@ -1,5 +1,5 @@
 import dayjs from "dayjs";
-import { ROLES } from "./usuariosHelpers";
+import { ROLES, obtenerIdentificador } from "./usuariosHelpers";
 import { TURNOS, obtenerNivel } from "./gruposHelpers";
 
 // Qué columnas lleva cada tabla al exportar (CSV y PDF).
@@ -60,6 +60,7 @@ export const EXPORTAR_USUARIOS = {
     { titulo: "Nombre", valor: (usuario) => usuario.first_name },
     { titulo: "Apellido", valor: (usuario) => usuario.last_name },
     { titulo: "Correo electrónico", valor: (usuario) => usuario.email },
+    { titulo: "Matrícula / No. empleado", valor: obtenerIdentificador },
     { titulo: "Rol", valor: textoRol },
     { titulo: "Estado", valor: textoActivo },
     { titulo: "Fecha de registro", valor: (usuario) => dayjs(usuario.date_joined).format("DD/MM/YYYY") },
@@ -67,6 +68,7 @@ export const EXPORTAR_USUARIOS = {
   columnasPDF: [
     { titulo: "Nombre completo", valor: (usuario) => `${usuario.first_name} ${usuario.last_name}` },
     { titulo: "Correo", valor: (usuario) => usuario.email },
+    { titulo: "Matrícula / No. emp.", valor: obtenerIdentificador },
     { titulo: "Rol", valor: textoRol },
     { titulo: "Estado", valor: textoActivo },
     { titulo: "Fecha de registro", valor: (usuario) => dayjs(usuario.date_joined).format("DD/MM/YYYY") },

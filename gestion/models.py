@@ -97,7 +97,13 @@ class Especialidad(models.Model):
     
 class Docente(models.Model):
     usuario = models.OneToOneField(Usuario, on_delete=models.CASCADE, related_name="perfil_docente")
-    cedula = models.CharField(max_length=30, unique=True, db_index=True)
+    # Número de empleado que le da el colegio. null=True porque los docentes que ya existían no tienen uno;
+    # el serializer lo pide obligatorio al dar de alta a un docente nuevo.
+    # unique + null: PostgreSQL permite varios NULL, pero no dos números iguales.
+    numero_empleado = models.CharField(max_length=20, unique=True, null=True, blank=True)
+    # Cédula profesional: opcional (no todos los docentes la tienen o la entregan al inicio).
+    # Vacía se guarda como NULL, no como "", para que la regla unique no choque entre docentes sin cédula.
+    cedula = models.CharField(max_length=30, unique=True, null=True, blank=True, db_index=True)
     especialidades = models.ManyToManyField(
         Especialidad,
         related_name="docentes",

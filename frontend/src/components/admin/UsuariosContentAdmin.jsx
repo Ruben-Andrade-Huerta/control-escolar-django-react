@@ -12,7 +12,7 @@ import { ModalCrearUsuario } from "./ModalCrearUsuario";
 import { ModalEditarUsuario } from "./ModalEditarUsuario";
 import { MenuExportar } from "./MenuExportar";
 import { EXPORTAR_USUARIOS } from "./configuracionesExportar";
-import { ROLES, obtenerIniciales, obtenerColorAvatar } from "./usuariosHelpers";
+import { ROLES, obtenerIniciales, obtenerColorAvatar, obtenerIdentificador } from "./usuariosHelpers";
 
 const USUARIOS_POR_PAGINA = 8;
 
@@ -23,10 +23,13 @@ function filtrarUsuarios(usuarios, busqueda, filtroRol, filtroEstado) {
   return usuarios.filter((usuario) => {
     const nombreCompleto = `${usuario.first_name} ${usuario.last_name}`.toLowerCase();
     const correo = usuario.email.toLowerCase();
+    const identificador = obtenerIdentificador(usuario).toLowerCase();
 
-    // Búsqueda por nombre o correo
+    // Búsqueda por nombre, correo, matrícula o número de empleado
     const coincideBusqueda =
-      nombreCompleto.includes(textoBuscado) || correo.includes(textoBuscado);
+      nombreCompleto.includes(textoBuscado) ||
+      correo.includes(textoBuscado) ||
+      identificador.includes(textoBuscado);
 
     // Filtro por rol ("" = todos los roles)
     let coincideRol = true;
@@ -72,6 +75,19 @@ const columns = [
     accessorKey: "email",
     header: "Correo electrónico",
     cell: (info) => <span className="text-[#555]">{info.getValue()}</span>,
+  },
+  {
+    // Matrícula del alumno o número de empleado del docente (no es un campo directo del usuario)
+    id: "identificador",
+    header: "Matrícula / No. emp.",
+    accessorFn: (usuario) => obtenerIdentificador(usuario),
+    cell: (info) => {
+      const identificador = info.getValue();
+      if (identificador === "") {
+        return <span className="text-[#ccc]">—</span>;
+      }
+      return <span className="font-mono text-[12px] text-[#555]">{identificador}</span>;
+    },
   },
   {
     accessorKey: "rol",
@@ -300,7 +316,7 @@ export function UsuariosContent() {
             type="text"
             value={busqueda}
             onChange={cambiarBusqueda}
-            placeholder="Buscar por nombre o correo..."
+            placeholder="Buscar por nombre, correo o matrícula..."
             className="w-full h-[38px] border border-border-ccv rounded-[8px] pl-[35px] pr-3 text-[13px] text-text-ccv bg-white outline-none transition focus:border-primary-ccv placeholder:text-[#bbb]"
           />
         </div>

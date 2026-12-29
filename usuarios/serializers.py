@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from rest_framework import serializers
 from .models import Usuario
-from gestion.models import Alumno, Grupo
+from gestion.models import Alumno, Docente, Grupo
 
 User = get_user_model()
 
@@ -19,15 +19,23 @@ class UsuarioSerializer(serializers.ModelSerializer):
         allow_null=True,
     )
 
-    # Lo que se regresa del perfil: { matricula, grupo, grupo_nombre } o null si no es alumno
+    # Datos del perfil de docente. Solo se usan cuando el rol es "docente".
+    numero_empleado = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=20)
+    cedula = serializers.CharField(write_only=True, required=False, allow_blank=True, allow_null=True, max_length=30)
+
+    # Lo que se regresa de cada perfil, o null si el usuario no lo tiene
     perfil_alumno = serializers.SerializerMethodField()
+    perfil_docente = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = (
             "id", "email", "first_name", "last_name", "rol", "is_active", "password", "date_joined",
             "matricula", "grupo", "perfil_alumno",
+            "numero_empleado", "cedula", "perfil_docente",
         )
+
+    # ---------- Lo que se regresa ----------
 
     def get_perfil_alumno(self, usuario):
         # usuario.alumno existe solo si se creó su perfil Alumno (OneToOne)
@@ -46,9 +54,36 @@ class UsuarioSerializer(serializers.ModelSerializer):
             "grupo_nombre": grupo_nombre,
         }
 
+    def get_perfil_docente(self, usuario):
+        # En el modelo Docente, la relación tiene related_name="perfil_docente"
+        try:
+            docente = usuario.perfil_docente
+        except Docente.DoesNotExist:
+            return None
+
+        return {
+            "numero_empleado": docente.numero_empleado,
+            "cedula": docente.cedula,
+        }
+
+    # ---------- Validaciones ----------
+
     def validate_matricula(self, matricula):
         # Quita espacios al inicio y al final
         return matricula.strip()
+
+    def validate_numero_empleado(self, numero_empleado):
+        # Sin espacios y en mayúsculas, igual que la clave de materia: "emp01 " → "EMP01"
+        return numero_empleado.strip().upper()
+
+    def validate_cedula(self, cedula):
+        # Vacía se guarda como None (NULL), para que no choque con la regla unique
+        if cedula is None:
+            return None
+        cedula = cedula.strip()
+        if cedula == "":
+            return None
+        return cedula
 
     def validate(self, datos):
         # Rol con el que va a quedar el usuario (al editar, si no lo mandan, el que ya tiene)
@@ -56,9 +91,14 @@ class UsuarioSerializer(serializers.ModelSerializer):
         if rol is None and self.instance:
             rol = self.instance.rol
 
-        if rol != "alumno":
-            return datos
+        if rol == "alumno":
+            self.validar_perfil_alumno(datos)
+        if rol == "docente":
+            self.validar_perfil_docente(datos)
 
+        return datos
+
+    def validar_perfil_alumno(self, datos):
         # ¿Ya tiene perfil de alumno? (solo puede pasar al editar)
         tiene_perfil = False
         if self.instance:
@@ -82,14 +122,52 @@ class UsuarioSerializer(serializers.ModelSerializer):
                     "matricula": f"Ya existe un alumno con la matrícula {matricula}."
                 })
 
-        return datos
+    def validar_perfil_docente(self, datos):
+        # ¿Ya tiene perfil de docente? (solo puede pasar al editar)
+        tiene_perfil = False
+        if self.instance:
+            tiene_perfil = Docente.objects.filter(usuario=self.instance).exists()
 
-    # transaction.atomic: si falla la creación del Alumno, tampoco se queda creado el Usuario
+        # Al crear un docente, o al darle perfil a uno que no lo tenía, el número de empleado es obligatorio.
+        # (Los docentes que ya existían pueden seguir sin número hasta que se les capture)
+        numero_empleado = datos.get("numero_empleado")
+        if not tiene_perfil:
+            if not numero_empleado:
+                raise serializers.ValidationError({
+                    "numero_empleado": "El número de empleado es obligatorio para los docentes."
+                })
+
+        # El número de empleado no se puede repetir
+        if numero_empleado:
+            repetidos = Docente.objects.filter(numero_empleado__iexact=numero_empleado)
+            if self.instance:
+                repetidos = repetidos.exclude(usuario=self.instance)
+            if repetidos.exists():
+                raise serializers.ValidationError({
+                    "numero_empleado": f"Ya existe un docente con el número de empleado {numero_empleado}."
+                })
+
+        # La cédula es opcional, pero si se escribe no se puede repetir
+        cedula = datos.get("cedula")
+        if cedula:
+            repetidas = Docente.objects.filter(cedula__iexact=cedula)
+            if self.instance:
+                repetidas = repetidas.exclude(usuario=self.instance)
+            if repetidas.exists():
+                raise serializers.ValidationError({
+                    "cedula": f"Ya existe un docente con la cédula {cedula}."
+                })
+
+    # ---------- Guardar ----------
+
+    # transaction.atomic: si falla la creación del perfil, tampoco se queda creado el Usuario
     @transaction.atomic
     def create(self, validated_data):
-        # Se sacan los datos del perfil porque no son campos del modelo Usuario
+        # Se sacan los datos de los perfiles porque no son campos del modelo Usuario
         matricula = validated_data.pop("matricula", "")
         grupo = validated_data.pop("grupo", None)
+        numero_empleado = validated_data.pop("numero_empleado", "")
+        cedula = validated_data.pop("cedula", None)
         password = validated_data.pop("password")
 
         user = User(**validated_data)
@@ -99,6 +177,9 @@ class UsuarioSerializer(serializers.ModelSerializer):
         if user.rol == "alumno":
             Alumno.objects.create(usuario=user, matricula=matricula, grupo=grupo)
 
+        if user.rol == "docente":
+            Docente.objects.create(usuario=user, numero_empleado=numero_empleado, cedula=cedula)
+
         return user
 
     @transaction.atomic
@@ -107,11 +188,15 @@ class UsuarioSerializer(serializers.ModelSerializer):
         # (Cambiar contraseñas tendrá sus propios endpoints en el Sprint 6)
         validated_data.pop("password", None)
 
-        # Datos del perfil de alumno. "in" distingue entre "no lo mandaron" y "mandaron null"
+        # Datos de los perfiles. "in" distingue entre "no lo mandaron" y "mandaron vacío/null"
         mandaron_matricula = "matricula" in validated_data
         mandaron_grupo = "grupo" in validated_data
+        mandaron_numero = "numero_empleado" in validated_data
+        mandaron_cedula = "cedula" in validated_data
         matricula = validated_data.pop("matricula", None)
         grupo = validated_data.pop("grupo", None)
+        numero_empleado = validated_data.pop("numero_empleado", None)
+        cedula = validated_data.pop("cedula", None)
 
         # Primero se actualizan los campos normales del usuario (nombre, correo, is_active...)
         usuario = super().update(instance, validated_data)
@@ -133,6 +218,25 @@ class UsuarioSerializer(serializers.ModelSerializer):
                 if mandaron_grupo:
                     alumno.grupo = grupo
                 alumno.save()
+
+        if usuario.rol == "docente" and (mandaron_numero or mandaron_cedula):
+            # Igual que con el alumno: se modifica el perfil que ya está en memoria
+            try:
+                docente = usuario.perfil_docente
+            except Docente.DoesNotExist:
+                docente = None
+
+            if docente is None:
+                # No tenía perfil: se crea (validate ya revisó que venga el número de empleado)
+                Docente.objects.create(usuario=usuario, numero_empleado=numero_empleado, cedula=cedula)
+            else:
+                # Un número vacío no borra el que ya tenía
+                if mandaron_numero and numero_empleado:
+                    docente.numero_empleado = numero_empleado
+                # La cédula sí se puede borrar (es opcional): vacía llega como None
+                if mandaron_cedula:
+                    docente.cedula = cedula
+                docente.save()
 
         return usuario
 
