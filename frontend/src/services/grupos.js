@@ -22,3 +22,15 @@ export const createGrupo = async (grupoData) => {
     throw error;
   }
 };
+
+// PATCH: solo se mandan los campos que cambian (por ejemplo { is_active: false })
+export const updateGrupo = async (id, cambios) => {
+  try {
+    const response = await api.patch(`${API_URL}${id}/`, cambios);
+    console.log("Grupo actualizado", response.data);
+    return response.data;
+  } catch (error) {
+    console.error("Error al actualizar grupo", error);
+    throw error;
+  }
+};
