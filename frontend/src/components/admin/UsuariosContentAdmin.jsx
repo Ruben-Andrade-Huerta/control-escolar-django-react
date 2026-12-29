@@ -10,6 +10,7 @@ import dayjs from "dayjs";
 import { fetchUsuarios } from "../../services/usuarios";
 import { ModalCrearUsuario } from "./ModalCrearUsuario";
 import { ModalEditarUsuario } from "./ModalEditarUsuario";
+import { MenuExportar } from "./MenuExportar";
 import { ROLES, obtenerIniciales, obtenerColorAvatar } from "./usuariosHelpers";
 
 const USUARIOS_POR_PAGINA = 8;
@@ -224,6 +225,16 @@ export function UsuariosContent() {
   }
   const ultimoUsuario = Math.min((paginaActual + 1) * USUARIOS_POR_PAGINA, totalFiltrados);
 
+  // Usuarios para exportar: todos los que pasan los filtros, en el orden de la tabla y de todas las páginas
+  // (getPrePaginationRowModel = las filas antes de partirlas en páginas)
+  const filasSinPaginar = table.getPrePaginationRowModel().rows;
+  const usuariosParaExportar = filasSinPaginar.map((fila) => fila.original);
+
+  let hayFiltros = false;
+  if (busqueda !== "" || filtroRol !== "" || filtroEstado !== "") {
+    hayFiltros = true;
+  }
+
   // Números de página para los botones (0, 1, 2...)
   const numerosDePagina = [];
   for (let i = 0; i < table.getPageCount(); i++) {
@@ -311,6 +322,7 @@ export function UsuariosContent() {
           <option value="activo">Activo</option>
           <option value="inactivo">Inactivo</option>
         </select>
+        <MenuExportar usuarios={usuariosParaExportar} hayFiltros={hayFiltros} />
       </div>
 
       {/* Tabla */}
