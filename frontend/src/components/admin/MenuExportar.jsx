@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { exportarUsuariosCSV, exportarUsuariosPDF } from "./exportarUsuarios";
+import { exportarCSV, exportarPDF } from "./exportarTabla";
 
-// Botón "Exportar" con un menú para elegir CSV o PDF.
-// Recibe los usuarios que se ven en la tabla (ya filtrados) y si hay filtros aplicados.
-export function MenuExportar({ usuarios, hayFiltros }) {
+// Botón "Exportar" con un menú para elegir CSV o PDF. Sirve para cualquier tabla.
+//
+// Props:
+// - registros: lo que se ve en la tabla (ya filtrado y ordenado, de todas las páginas)
+// - hayFiltros: true si hay búsqueda o filtros aplicados
+// - configuracion: columnas y títulos de esa tabla (ver configuracionesExportar.js)
+export function MenuExportar({ registros, hayFiltros, configuracion }) {
   const [menuAbierto, setMenuAbierto] = useState(false);
 
   // useRef guarda una referencia al <div> del menú para saber si un clic fue dentro o fuera de él
@@ -26,14 +30,14 @@ export function MenuExportar({ usuarios, hayFiltros }) {
     };
   }, []);
 
-  const exportarCSV = () => {
+  const elegirCSV = () => {
     setMenuAbierto(false);
-    exportarUsuariosCSV(usuarios);
+    exportarCSV(registros, configuracion);
   };
 
-  const exportarPDF = () => {
+  const elegirPDF = () => {
     setMenuAbierto(false);
-    exportarUsuariosPDF(usuarios);
+    exportarPDF(registros, configuracion);
   };
 
   let textoAyuda = "Exporta los registros actualmente filtrados";
@@ -41,13 +45,13 @@ export function MenuExportar({ usuarios, hayFiltros }) {
     textoAyuda = "Exportando con filtros aplicados";
   }
 
-  let textoCantidad = `${usuarios.length} registros a exportar`;
-  if (usuarios.length === 1) {
+  let textoCantidad = `${registros.length} registros a exportar`;
+  if (registros.length === 1) {
     textoCantidad = "1 registro a exportar";
   }
 
-  // Si no hay usuarios que exportar, los botones se desactivan
-  const noHayUsuarios = usuarios.length === 0;
+  // Si no hay registros que exportar, los botones se desactivan
+  const noHayRegistros = registros.length === 0;
 
   let clasesFlecha = "transition";
   if (menuAbierto) {
@@ -83,8 +87,8 @@ export function MenuExportar({ usuarios, hayFiltros }) {
           <div className="p-1.5">
             <button
               type="button"
-              onClick={exportarCSV}
-              disabled={noHayUsuarios}
+              onClick={elegirCSV}
+              disabled={noHayRegistros}
               className="w-full flex items-center gap-2.5 px-2.5 py-[9px] rounded-[7px] text-left cursor-pointer transition hover:bg-[#f4f6fa] disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <div className="w-8 h-8 rounded-[8px] bg-[#E1F5EE] flex items-center justify-center flex-shrink-0">
@@ -101,8 +105,8 @@ export function MenuExportar({ usuarios, hayFiltros }) {
 
             <button
               type="button"
-              onClick={exportarPDF}
-              disabled={noHayUsuarios}
+              onClick={elegirPDF}
+              disabled={noHayRegistros}
               className="w-full flex items-center gap-2.5 px-2.5 py-[9px] rounded-[7px] text-left cursor-pointer transition hover:bg-[#f4f6fa] disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <div className="w-8 h-8 rounded-[8px] bg-[#FCEBEB] flex items-center justify-center flex-shrink-0">
@@ -113,7 +117,7 @@ export function MenuExportar({ usuarios, hayFiltros }) {
               </div>
               <div>
                 <p className="text-[13px] font-medium text-text-ccv">Exportar PDF</p>
-                <p className="text-[11px] text-muted-ccv">Lista imprimible de usuarios</p>
+                <p className="text-[11px] text-muted-ccv">{configuracion.descripcionPDF}</p>
               </div>
             </button>
           </div>

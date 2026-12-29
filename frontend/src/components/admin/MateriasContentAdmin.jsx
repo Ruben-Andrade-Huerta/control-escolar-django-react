@@ -9,6 +9,8 @@ import {
 import { fetchMaterias } from "../../services/materias";
 import { ModalCrearMateria } from "./ModalCrearMateria";
 import { ModalEditarMateria } from "./ModalEditarMateria";
+import { MenuExportar } from "./MenuExportar";
+import { EXPORTAR_MATERIAS } from "./configuracionesExportar";
 import { obtenerColorMateria, obtenerInicialesMateria, textoParaBuscar } from "./materiasHelpers";
 
 const MATERIAS_POR_PAGINA = 8;
@@ -237,6 +239,16 @@ export function MateriasContent() {
   }
   const ultimaMateria = Math.min((paginaActual + 1) * MATERIAS_POR_PAGINA, totalFiltradas);
 
+  // Materias para exportar: todos los que pasan los filtros, en el orden de la tabla y de todas las páginas
+  // (getPrePaginationRowModel = las filas antes de partirlas en páginas)
+  const filasSinPaginar = table.getPrePaginationRowModel().rows;
+  const materiasParaExportar = filasSinPaginar.map((fila) => fila.original);
+
+  let hayFiltros = false;
+  if (busqueda !== "" || filtroEstado !== "" || filtroGrupos !== "") {
+    hayFiltros = true;
+  }
+
   // Números de página para los botones (0, 1, 2...)
   const numerosDePagina = [];
   for (let i = 0; i < table.getPageCount(); i++) {
@@ -323,6 +335,8 @@ export function MateriasContent() {
           <option value="con">Con grupos asignados</option>
           <option value="sin">Sin grupos asignados</option>
         </select>
+
+        <MenuExportar registros={materiasParaExportar} hayFiltros={hayFiltros} configuracion={EXPORTAR_MATERIAS} />
       </div>
 
       {/* Tabla */}

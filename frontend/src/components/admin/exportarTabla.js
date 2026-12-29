@@ -1,21 +1,20 @@
 import dayjs from "dayjs";
-import { ROLES } from "./usuariosHelpers";
+
+// Funciones para exportar CUALQUIER tabla a CSV o PDF.
+// No saben nada de usuarios, grupos ni materias: lo que cambia entre tablas
+// (columnas, título, nombre del archivo) llega en "configuracion".
+// Las configuraciones de cada tabla están en configuracionesExportar.js
+//
+// Forma de una configuración:
+// {
+//   nombreArchivo: "usuarios_ccv",                    → usuarios_ccv_2026-12-29.csv
+//   tituloPDF: "Listado de Usuarios — ...",          → título de la hoja del PDF
+//   columnasCSV: [{ titulo: "ID", valor: (registro) => registro.id }, ...],
+//   columnasPDF: [{ titulo: "Nombre", valor: (registro) => ... }, ...],
+// }
+// "valor" es una función que recibe un registro (un usuario, un grupo...) y regresa el texto de esa celda.
 
 // ---------- Funciones de apoyo ----------
-
-function obtenerTextoRol(usuario) {
-  if (ROLES[usuario.rol]) {
-    return ROLES[usuario.rol].texto;
-  }
-  return usuario.rol;
-}
-
-function obtenerTextoEstado(usuario) {
-  if (usuario.is_active) {
-    return "Activo";
-  }
-  return "Inactivo";
-}
 
 // Prepara un valor para que no rompa el CSV
 function limpiarValorCSV(valor) {
@@ -49,19 +48,15 @@ function escaparHTML(valor) {
 
 // ---------- Exportar CSV ----------
 
-export function exportarUsuariosCSV(usuarios) {
-  const encabezados = ["ID", "Nombre", "Apellido", "Correo electrónico", "Rol", "Estado", "Fecha de registro"];
+export function exportarCSV(registros, configuracion) {
+  const columnas = configuracion.columnasCSV;
 
-  const filas = usuarios.map((usuario) => {
-    return [
-      usuario.id,
-      usuario.first_name,
-      usuario.last_name,
-      usuario.email,
-      obtenerTextoRol(usuario),
-      obtenerTextoEstado(usuario),
-      dayjs(usuario.date_joined).format("DD/MM/YYYY"),
-    ];
+  // Primera línea: los títulos de las columnas
+  const encabezados = columnas.map((columna) => columna.titulo);
+
+  // Una fila por registro: se llama a valor() de cada columna
+  const filas = registros.map((registro) => {
+    return columnas.map((columna) => columna.valor(registro));
   });
 
   // Se juntan encabezados y filas, y cada fila se convierte en una línea de texto separada por comas
@@ -72,14 +67,16 @@ export function exportarUsuariosCSV(usuarios) {
   });
   const contenidoCSV = lineas.join("\n");
 
-  // "\uFEFF" (BOM) le avisa a Excel que el archivo es UTF-8; sin él, los acentos salen mal
-  const archivo = new Blob(["\uFEFF" + contenidoCSV], { type: "text/csv;charset=utf-8;" });
+  // BOM: un carácter invisible al inicio que le avisa a Excel que el archivo es UTF-8;
+  // sin él, los acentos salen mal. 0xFEFF es su código.
+  const BOM = String.fromCharCode(0xfeff);
+  const archivo = new Blob([BOM + contenidoCSV], { type: "text/csv;charset=utf-8;" });
 
   // Para descargar: se crea un enlace temporal, se le da clic y se elimina
   const urlArchivo = URL.createObjectURL(archivo);
   const enlace = document.createElement("a");
   enlace.href = urlArchivo;
-  enlace.download = `usuarios_ccv_${dayjs().format("YYYY-MM-DD")}.csv`;
+  enlace.download = `${configuracion.nombreArchivo}_${dayjs().format("YYYY-MM-DD")}.csv`;
   enlace.click();
   URL.revokeObjectURL(urlArchivo);
 }
@@ -88,28 +85,33 @@ export function exportarUsuariosCSV(usuarios) {
 // Abre una ventana con la lista en HTML y llama a imprimir.
 // En el cuadro de impresión se elige "Guardar como PDF".
 
-export function exportarUsuariosPDF(usuarios) {
+export function exportarPDF(registros, configuracion) {
+  const columnas = configuracion.columnasPDF;
+
   const fechaHoy = new Date().toLocaleDateString("es-MX", {
     day: "2-digit",
     month: "long",
     year: "numeric",
   });
 
-  let filasHTML = "";
-  usuarios.forEach((usuario) => {
-    const nombreCompleto = `${usuario.first_name} ${usuario.last_name}`;
-    filasHTML += `
-      <tr>
-        <td>${escaparHTML(nombreCompleto)}</td>
-        <td>${escaparHTML(usuario.email)}</td>
-        <td>${escaparHTML(obtenerTextoRol(usuario))}</td>
-        <td>${obtenerTextoEstado(usuario)}</td>
-        <td>${dayjs(usuario.date_joined).format("DD/MM/YYYY")}</td>
-      </tr>`;
+  // Encabezados de la tabla: <th>Nombre</th><th>Correo</th>...
+  let encabezadosHTML = "";
+  columnas.forEach((columna) => {
+    encabezadosHTML += `<th>${escaparHTML(columna.titulo)}</th>`;
   });
 
-  let textoRegistros = `${usuarios.length} registros`;
-  if (usuarios.length === 1) {
+  // Una fila <tr> por registro, con una celda <td> por columna
+  let filasHTML = "";
+  registros.forEach((registro) => {
+    let celdasHTML = "";
+    columnas.forEach((columna) => {
+      celdasHTML += `<td>${escaparHTML(columna.valor(registro))}</td>`;
+    });
+    filasHTML += `<tr>${celdasHTML}</tr>`;
+  });
+
+  let textoRegistros = `${registros.length} registros`;
+  if (registros.length === 1) {
     textoRegistros = "1 registro";
   }
 
@@ -117,7 +119,7 @@ export function exportarUsuariosPDF(usuarios) {
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <title>Usuarios CCV</title>
+  <title>${escaparHTML(configuracion.tituloPDF)}</title>
   <style>
     body { font-family: Arial, sans-serif; padding: 2rem; color: #1a1a2e; }
     h1 { font-size: 18px; margin-bottom: 4px; color: #1a3a6b; }
@@ -132,11 +134,11 @@ export function exportarUsuariosPDF(usuarios) {
   </style>
 </head>
 <body>
-  <h1>Listado de Usuarios — Control Escolar CCV</h1>
+  <h1>${escaparHTML(configuracion.tituloPDF)}</h1>
   <div class="sub">Generado el ${fechaHoy} · ${textoRegistros}</div>
   <table>
     <thead>
-      <tr><th>Nombre completo</th><th>Correo</th><th>Rol</th><th>Estado</th><th>Fecha de registro</th></tr>
+      <tr>${encabezadosHTML}</tr>
     </thead>
     <tbody>${filasHTML}</tbody>
   </table>
