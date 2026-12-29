@@ -1,6 +1,15 @@
-import { InicioTemporal } from "../../components/comun/InicioTemporal";
+import { Sidebar } from "../../components/comun/Sidebar";
+import { Navbar } from "../../components/comun/Navbar";
+import { DashboardDocenteContent } from "../../components/docente/DashboardDocenteContent";
 
-// Temporal: el dashboard real del docente se hace en el bloque 5 del Sprint 6
 export function DashboardDocente() {
-  return <InicioTemporal textoRol="Docente" />;
+  return (
+    <div className="flex h-screen">
+      <Sidebar />
+      <div className="flex flex-col flex-1 min-w-0">
+        <Navbar titulo="Inicio" />
+        <DashboardDocenteContent />
+      </div>
+    </div>
+  );
 }
