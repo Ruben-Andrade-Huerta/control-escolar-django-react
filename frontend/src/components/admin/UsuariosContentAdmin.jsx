@@ -11,6 +11,7 @@ import { fetchUsuarios } from "../../services/usuarios";
 import { ModalCrearUsuario } from "./ModalCrearUsuario";
 import { ModalEditarUsuario } from "./ModalEditarUsuario";
 import { MenuExportar } from "./MenuExportar";
+import { EXPORTAR_USUARIOS } from "./configuracionesExportar";
 import { ROLES, obtenerIniciales, obtenerColorAvatar } from "./usuariosHelpers";
 
 const USUARIOS_POR_PAGINA = 8;
@@ -322,7 +323,7 @@ export function UsuariosContent() {
           <option value="activo">Activo</option>
           <option value="inactivo">Inactivo</option>
         </select>
-        <MenuExportar usuarios={usuariosParaExportar} hayFiltros={hayFiltros} />
+        <MenuExportar registros={usuariosParaExportar} hayFiltros={hayFiltros} configuracion={EXPORTAR_USUARIOS} />
       </div>
 
       {/* Tabla */}

@@ -9,6 +9,8 @@ import {
 import { fetchGrupos } from "../../services/grupos";
 import { ModalCrearGrupo } from "./ModalCrearGrupo";
 import { ModalEditarGrupo } from "./ModalEditarGrupo";
+import { MenuExportar } from "./MenuExportar";
+import { EXPORTAR_GRUPOS } from "./configuracionesExportar";
 import { TURNOS, GRADOS, obtenerNivel, obtenerTextoIcono } from "./gruposHelpers";
 
 const GRUPOS_POR_PAGINA = 8;
@@ -248,6 +250,16 @@ export function GruposContent() {
   }
   const ultimoGrupo = Math.min((paginaActual + 1) * GRUPOS_POR_PAGINA, totalFiltrados);
 
+  // Grupos para exportar: todos los que pasan los filtros, en el orden de la tabla y de todas las páginas
+  // (getPrePaginationRowModel = las filas antes de partirlas en páginas)
+  const filasSinPaginar = table.getPrePaginationRowModel().rows;
+  const gruposParaExportar = filasSinPaginar.map((fila) => fila.original);
+
+  let hayFiltros = false;
+  if (busqueda !== "" || filtroGrado !== "" || filtroTurno !== "" || filtroEstado !== "") {
+    hayFiltros = true;
+  }
+
   // Números de página para los botones (0, 1, 2...)
   const numerosDePagina = [];
   for (let i = 0; i < table.getPageCount(); i++) {
@@ -346,6 +358,8 @@ export function GruposContent() {
           <option value="activo">Activo</option>
           <option value="inactivo">Inactivo</option>
         </select>
+
+        <MenuExportar registros={gruposParaExportar} hayFiltros={hayFiltros} configuracion={EXPORTAR_GRUPOS} />
       </div>
 
       {/* Tabla */}
