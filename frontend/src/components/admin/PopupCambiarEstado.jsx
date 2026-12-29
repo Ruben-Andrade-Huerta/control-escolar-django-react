@@ -3,11 +3,13 @@
 //
 // Props:
 // - tipo: "usuario", "grupo"... (se usa en el título: "Desactivar grupo")
+// - articulo: "El" o "La", para que el mensaje concuerde ("La materia..."). Si no se manda, es "El"
 // - nombre: lo que se muestra en negritas ("Juan Pérez", "5°A")
 // - estaActivo: true si hoy está activo (entonces la acción es desactivar)
 // - mensajeDesactivar / mensajeActivar: lo que pasa después de confirmar
 export function PopupCambiarEstado({
   tipo,
+  articulo = "El",
   nombre,
   estaActivo,
   mensajeDesactivar,
@@ -70,7 +72,7 @@ export function PopupCambiarEstado({
         {/* Mensaje */}
         <div className="px-6 py-5">
           <p className="text-[13px] text-[#444] leading-relaxed">
-            El {tipo} <strong>{nombre}</strong> {mensaje}
+            {articulo} {tipo} <strong>{nombre}</strong> {mensaje}
           </p>
         </div>
 
