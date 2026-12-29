@@ -3,19 +3,26 @@ from .models import Grupo, Materia, Docente, Alumno, GrupoMateria
 from usuarios.serializers import UsuarioSerializer
 
 class GrupoSerializer(serializers.ModelSerializer):
+    # Campo calculado: cuántos alumnos tiene el grupo (no existe en el modelo, se cuenta)
+    total_alumnos = serializers.SerializerMethodField()
+
     class Meta:
         model = Grupo
-        fields = ['nombre', 'grado', 'turno', 'is_active']
+        fields = ['id', 'nombre', 'grado', 'turno', 'is_active', 'total_alumnos']
+
+    def get_total_alumnos(self, grupo):
+        # alumno_set = todos los Alumno cuyo campo "grupo" apunta a este grupo
+        return grupo.alumno_set.count()
         
 class MateriaSerializer(serializers.ModelSerializer):
     class Meta: 
         model = Materia
-        fields = ['nombre', 'clave', 'is_active']
+        fields = ['id', 'nombre', 'clave', 'is_active']
         
 class DocenteSerializer(serializers.ModelSerializer):
     class Meta:
         model = Docente
-        fields = ['usuario', 'cedula', 'especialidades']
+        fields = ['id', 'usuario', 'cedula', 'especialidades']
         
 class AlumnoSerializer(serializers.ModelSerializer):
 
@@ -28,4 +35,4 @@ class AlumnoSerializer(serializers.ModelSerializer):
 class GrupoMateriaSerializer(serializers.ModelSerializer):
     class Meta:
         model = GrupoMateria
-        fields = ['grupo', 'materia', 'docente', 'is_active']
+        fields = ['id', 'grupo', 'materia', 'docente', 'is_active']
