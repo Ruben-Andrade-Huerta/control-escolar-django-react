@@ -128,7 +128,14 @@ class AlumnoView(viewsets.ModelViewSet):
         rol = getattr(user, 'rol', None)
 
         if rol == 'admin':
-            return Alumno.objects.all()
+            alumnos = Alumno.objects.all()
+
+            # Filtro opcional por grupo: /api/gestion/alumnos/?grupo=5
+            grupo_id = self.request.query_params.get('grupo')
+            if grupo_id:
+                alumnos = alumnos.filter(grupo_id=grupo_id)
+
+            return alumnos
 
         if rol == 'docente':
             docente = _get_docente_from_user(user)
