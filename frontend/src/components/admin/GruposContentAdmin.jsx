@@ -215,6 +215,12 @@ export function GruposContent() {
     setData(nuevaLista);
   };
 
+  // Cuando el modal elimina un grupo, se quita de la lista (filter deja todos menos ese)
+  const quitarGrupo = (idEliminado) => {
+    const nuevaLista = data.filter((grupo) => grupo.id !== idEliminado);
+    setData(nuevaLista);
+  };
+
   // Al cambiar la búsqueda o un filtro, se regresa a la página 1
   const cambiarBusqueda = (event) => {
     setBusqueda(event.target.value);
@@ -458,6 +464,7 @@ export function GruposContent() {
           grupo={grupoSeleccionado}
           onClose={() => setGrupoSeleccionado(null)}
           onGrupoActualizado={actualizarGrupo}
+          onGrupoEliminado={quitarGrupo}
         />
       )}
     </div>

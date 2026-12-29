@@ -209,6 +209,12 @@ export function MateriasContent() {
     setData(nuevaLista);
   };
 
+  // Cuando el modal elimina una materia, se quita de la lista (filter deja todas menos esa)
+  const quitarMateria = (idEliminado) => {
+    const nuevaLista = data.filter((materia) => materia.id !== idEliminado);
+    setData(nuevaLista);
+  };
+
   // Al cambiar la búsqueda o un filtro, se regresa a la página 1
   const cambiarBusqueda = (event) => {
     setBusqueda(event.target.value);
@@ -435,6 +441,7 @@ export function MateriasContent() {
           materia={materiaSeleccionada}
           onClose={() => setMateriaSeleccionada(null)}
           onMateriaActualizada={actualizarMateria}
+          onMateriaEliminada={quitarMateria}
         />
       )}
     </div>

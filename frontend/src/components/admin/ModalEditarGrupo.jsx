@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { updateGrupo } from "../../services/grupos";
+import { updateGrupo, deleteGrupo } from "../../services/grupos";
 import { fetchAlumnosDeGrupo } from "../../services/alumnos";
 import { TURNOS, GRADOS, LETRAS, obtenerNivel, obtenerTextoIcono } from "./gruposHelpers";
 import { obtenerIniciales, obtenerColorAvatar } from "./usuariosHelpers";
 import { PopupCambiarEstado } from "./PopupCambiarEstado";
+import { PopupEliminar } from "./PopupEliminar";
 
 // Clases que comparten todos los inputs del formulario (iguales a ModalCrearGrupo)
 const CLASES_INPUT =
@@ -13,10 +14,12 @@ const CLASES_INPUT =
 const CLASES_LABEL =
   "text-[11px] font-semibold text-muted-ccv uppercase tracking-wider";
 
-export function ModalEditarGrupo({ grupo, onClose, onGrupoActualizado }) {
+export function ModalEditarGrupo({ grupo, onClose, onGrupoActualizado, onGrupoEliminado }) {
   const [errorServidor, setErrorServidor] = useState("");
   const [mostrarPopupEstado, setMostrarPopupEstado] = useState(false);
   const [cambiandoEstado, setCambiandoEstado] = useState(false);
+  const [mostrarPopupEliminar, setMostrarPopupEliminar] = useState(false);
+  const [eliminando, setEliminando] = useState(false);
 
   // Alumnos del grupo (se piden al abrir el modal)
   const [alumnos, setAlumnos] = useState([]);
@@ -75,6 +78,13 @@ export function ModalEditarGrupo({ grupo, onClose, onGrupoActualizado }) {
     clasesBotonEstado = "border-[#f5ddb8] text-[#854F0B]";
   }
 
+  // Eliminar protegido: solo si el grupo no tiene alumnos ni materias (el backend también lo revisa)
+  const sePuedeEliminar = grupo.total_alumnos === 0 && grupo.total_materias === 0;
+  let razonNoEliminar = "";
+  if (!sePuedeEliminar) {
+    razonNoEliminar = `No se puede eliminar: tiene ${grupo.total_alumnos} alumno(s) y ${grupo.total_materias} materia(s). Puedes desactivarlo.`;
+  }
+
   // Guardar cambios de grado, letra y turno
   const onSubmitForm = async (datos) => {
     const cambios = {
@@ -117,6 +127,30 @@ export function ModalEditarGrupo({ grupo, onClose, onGrupoActualizado }) {
       setErrorServidor("No se pudo cambiar el estado del grupo.");
     } finally {
       setCambiandoEstado(false);
+    }
+  };
+
+  // Se llama cuando el admin escribe ELIMINAR y confirma
+  const eliminarGrupo = async () => {
+    try {
+      setEliminando(true);
+      setErrorServidor("");
+      await deleteGrupo(grupo.id);
+      onGrupoEliminado(grupo.id);
+      setMostrarPopupEliminar(false);
+      onClose();
+    } catch (error) {
+      console.error(error);
+      setMostrarPopupEliminar(false);
+
+      // Si el backend no lo permitió, explica por qué en "detail"
+      let mensaje = "No se pudo eliminar el grupo.";
+      if (error.response && error.response.data && error.response.data.detail) {
+        mensaje = error.response.data.detail;
+      }
+      setErrorServidor(mensaje);
+    } finally {
+      setEliminando(false);
     }
   };
 
@@ -174,14 +208,31 @@ export function ModalEditarGrupo({ grupo, onClose, onGrupoActualizado }) {
                   <span style={{ backgroundColor: colorPuntoEstado }} className="w-2 h-2 rounded-full"></span>
                   <span className="text-[13px] font-medium text-text-ccv">{textoEstado}</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setMostrarPopupEstado(true)}
-                  className={`text-[12px] font-medium px-3 py-[5px] rounded-[7px] border bg-white cursor-pointer transition hover:bg-bg-ccv ${clasesBotonEstado}`}
-                >
-                  {textoBotonEstado}
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMostrarPopupEstado(true)}
+                    className={`text-[12px] font-medium px-3 py-[5px] rounded-[7px] border bg-white cursor-pointer transition hover:bg-bg-ccv ${clasesBotonEstado}`}
+                  >
+                    {textoBotonEstado}
+                  </button>
+                  {/* Eliminar: deshabilitado si tiene registros relacionados (ver razonNoEliminar) */}
+                  <button
+                    type="button"
+                    onClick={() => setMostrarPopupEliminar(true)}
+                    disabled={!sePuedeEliminar}
+                    title={razonNoEliminar}
+                    className="text-[12px] font-medium px-3 py-[5px] rounded-[7px] border border-[#f5c0b8] text-[#A32D2D] bg-white cursor-pointer transition hover:bg-[#FCEBEB] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white"
+                  >
+                    Eliminar
+                  </button>
+                </div>
               </div>
+
+              {/* Por qué no se puede eliminar */}
+              {!sePuedeEliminar && (
+                <p className="text-[11px] text-muted-ccv -mt-2">{razonNoEliminar}</p>
+              )}
 
               {/* Grado, letra y turno */}
               <div className="grid grid-cols-3 gap-3">
@@ -301,6 +352,17 @@ export function ModalEditarGrupo({ grupo, onClose, onGrupoActualizado }) {
           onCancelar={() => setMostrarPopupEstado(false)}
           onConfirmar={cambiarEstado}
           estaGuardando={cambiandoEstado}
+        />
+      )}
+
+      {/* Popup para eliminar (pide escribir ELIMINAR) */}
+      {mostrarPopupEliminar && (
+        <PopupEliminar
+          tipo="grupo"
+          nombre={grupo.nombre}
+          onCancelar={() => setMostrarPopupEliminar(false)}
+          onConfirmar={eliminarGrupo}
+          estaEliminando={eliminando}
         />
       )}
     </>

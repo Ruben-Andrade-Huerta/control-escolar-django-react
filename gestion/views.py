@@ -58,15 +58,21 @@ class GrupoView(viewsets.ModelViewSet):
         return Grupo.objects.none()
 
     def destroy(self, request, *args, **kwargs):
-        instance = self.get_object()
-        # No permitir eliminar si hay relaciones:
-        if Alumno.objects.filter(grupo=instance).exists():
-            return Response({"detail": "No se puede eliminar: hay alumnos en este grupo."},
-                            status=status.HTTP_400_BAD_REQUEST)
-        if GrupoMateria.objects.filter(grupo=instance).exists():
-            return Response({"detail": "No se puede eliminar: hay relaciones Grupo-Materia."},
-                            status=status.HTTP_400_BAD_REQUEST)
-        # Futuro: validar calificaciones/asistencias asociadas al grupo
+        # "Eliminar protegido": solo se puede borrar un grupo que no tiene nada relacionado.
+        # Si tiene alumnos o materias (aunque estén inactivas), solo se puede desactivar.
+        grupo = self.get_object()
+
+        total_alumnos = Alumno.objects.filter(grupo=grupo).count()
+        total_materias = GrupoMateria.objects.filter(grupo=grupo).count()
+
+        if total_alumnos > 0 or total_materias > 0:
+            mensaje = (
+                f"No se puede eliminar el grupo {grupo.nombre}: tiene {total_alumnos} alumno(s) "
+                f"y {total_materias} materia(s) asignada(s). Puedes desactivarlo."
+            )
+            return Response({"detail": mensaje}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Futuro (Sprint 7): validar calificaciones y asistencias asociadas al grupo
         return super().destroy(request, *args, **kwargs)
 
 # ===============================================
@@ -117,11 +123,20 @@ class MateriaView(viewsets.ModelViewSet):
         return Materia.objects.none()
 
     def destroy(self, request, *args, **kwargs):
-        instance = self.get_object()
-        if GrupoMateria.objects.filter(materia=instance).exists():
-            return Response({"detail": "No se puede eliminar: la materia está asignada a grupos/docentes."},
-                            status=status.HTTP_400_BAD_REQUEST)
-        # Futuro: validar calificaciones ligadas a la materia
+        # "Eliminar protegido": solo se puede borrar una materia que nunca se asignó a un grupo.
+        # Cuenta también las asignaciones inactivas, porque pueden tener historial.
+        materia = self.get_object()
+
+        total_asignaciones = GrupoMateria.objects.filter(materia=materia).count()
+
+        if total_asignaciones > 0:
+            mensaje = (
+                f"No se puede eliminar la materia {materia.nombre}: está asignada a "
+                f"{total_asignaciones} grupo(s). Puedes desactivarla."
+            )
+            return Response({"detail": mensaje}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Futuro (Sprint 7): validar calificaciones ligadas a la materia
         return super().destroy(request, *args, **kwargs)
 
 # ===============================================
