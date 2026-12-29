@@ -1,9 +1,9 @@
 from rest_framework import viewsets, status
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from django.db.models import Subquery, OuterRef
+from django.db.models import Subquery, OuterRef, Prefetch
 
-from .serializers import GrupoSerializer, AlumnoSerializer, DocenteSerializer, MateriaSerializer, GrupoMateriaSerializer
+from .serializers import GrupoSerializer, AlumnoSerializer, DocenteSerializer, MateriaSerializer, MateriaAdminSerializer, GrupoMateriaSerializer
 from .models import Grupo, Materia, Alumno, Docente, GrupoMateria
 
 from usuarios.permissions import IsAdminRole, IsDocenteRole, IsAlumnoRole, ReadOnly
@@ -80,12 +80,25 @@ class MateriaView(viewsets.ModelViewSet):
             return [IsAuthenticated(), IsAdminRole()]
         return [IsAuthenticated(), ReadOnly()]
 
+    def get_serializer_class(self):
+        # El admin recibe además la lista de grupos y docentes de cada materia
+        rol = getattr(self.request.user, 'rol', None)
+        if rol == 'admin':
+            return MateriaAdminSerializer
+        return MateriaSerializer
+
     def get_queryset(self):
         user = self.request.user
         rol = getattr(user, 'rol', None)
 
         if rol == 'admin':
-            return Materia.objects.all()
+            # prefetch_related: trae de una vez los GrupoMateria activos de todas las materias
+            # (con su grupo y su docente), en lugar de hacer consultas por cada materia
+            asignaciones_activas = Prefetch(
+                'grupomateria_set',
+                queryset=GrupoMateria.objects.filter(is_active=True).select_related('grupo', 'docente__usuario'),
+            )
+            return Materia.objects.all().prefetch_related(asignaciones_activas)
 
         if rol == 'docente':
             docente = _get_docente_from_user(user)
