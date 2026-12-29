@@ -67,6 +67,7 @@
 //   );
 // }
 
+import { CICLO_ESCOLAR } from "../../constantes";
 import { useAuth } from "../../auth/authProvider";
 
 // Texto que se muestra en el badge según el rol que devuelve /api/usuarios/me/
@@ -76,8 +77,7 @@ const NOMBRES_DE_ROL = {
   alumno: "Alumno",
 };
 
-// Temporal: cuando exista el modelo CicloEscolar (Sprint 7) se pedirá a la API
-const CICLO_ESCOLAR = "Ciclo escolar 2025–2026";
+// CICLO_ESCOLAR vive en constantes.js porque también lo usa el Dashboard
 
 export function NavbarAdmin({ titulo }) {
   const { user } = useAuth();

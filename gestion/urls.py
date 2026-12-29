@@ -1,5 +1,6 @@
 from rest_framework.routers import DefaultRouter
-from .views import GrupoView, MateriaView, AlumnoView, DocenteView, GrupoMateriaView
+from django.urls import path
+from .views import GrupoView, MateriaView, AlumnoView, DocenteView, GrupoMateriaView, resumen_dashboard
 
 #api versioning
 router = DefaultRouter()
@@ -9,4 +10,7 @@ router.register(r'docentes', DocenteView)
 router.register(r'materias', MateriaView)
 router.register(r'grupomaterias', GrupoMateriaView)
 
-urlpatterns = router.urls
+# El resumen es una función (no un ViewSet), por eso se registra a mano con path()
+urlpatterns = [
+    path('dashboard/', resumen_dashboard),
+] + router.urls
