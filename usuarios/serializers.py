@@ -3,11 +3,14 @@ from django.db import transaction
 from rest_framework import serializers
 from .models import Usuario
 from gestion.models import Alumno, Docente, Grupo
+from .contrasenas import generar_password_temporal, validar_password_nueva
 
 User = get_user_model()
 
 class UsuarioSerializer(serializers.ModelSerializer):
-    password = serializers.CharField(write_only=True, required=True)
+    # Contraseña al CREAR un usuario. Es opcional: si no se manda (o va vacía), el sistema genera
+    # una temporal y la regresa una sola vez en la respuesta. Al editar se ignora (ver update).
+    password = serializers.CharField(write_only=True, required=False, allow_blank=True)
 
     # Datos del perfil de alumno. Solo se usan cuando el rol es "alumno".
     # write_only: se reciben al crear/editar, pero no se regresan así (se regresan dentro de perfil_alumno)
@@ -33,7 +36,10 @@ class UsuarioSerializer(serializers.ModelSerializer):
             "id", "email", "first_name", "last_name", "rol", "is_active", "password", "date_joined",
             "matricula", "grupo", "perfil_alumno",
             "numero_empleado", "cedula", "perfil_docente",
+            "debe_cambiar_password",
         )
+        # Solo lectura: la bandera la cambian los endpoints de contraseñas, nunca un PATCH
+        read_only_fields = ("debe_cambiar_password",)
 
     # ---------- Lo que se regresa ----------
 
@@ -66,7 +72,27 @@ class UsuarioSerializer(serializers.ModelSerializer):
             "cedula": docente.cedula,
         }
 
+    # La respuesta de "crear usuario" incluye la contraseña temporal, si el sistema la generó.
+    # Es la ÚNICA vez que se puede ver: en la base solo se guarda cifrada.
+    def to_representation(self, usuario):
+        datos = super().to_representation(usuario)
+        password_temporal = getattr(self, "password_temporal", None)
+        if password_temporal:
+            datos["password_temporal"] = password_temporal
+        return datos
+
     # ---------- Validaciones ----------
+
+    def validate_password(self, password):
+        # Al editar no se usa (update la ignora), así que no se valida
+        if self.instance is not None:
+            return password
+        # Vacía: el sistema generará una temporal en create()
+        if password == "":
+            return password
+        # Si el admin escribió una, debe cumplir las reglas de seguridad (mensajes en español)
+        validar_password_nueva(password)
+        return password
 
     def validate_matricula(self, matricula):
         # Quita espacios al inicio y al final
@@ -168,10 +194,17 @@ class UsuarioSerializer(serializers.ModelSerializer):
         grupo = validated_data.pop("grupo", None)
         numero_empleado = validated_data.pop("numero_empleado", "")
         cedula = validated_data.pop("cedula", None)
-        password = validated_data.pop("password")
+        password = validated_data.pop("password", "")
+
+        # Sin contraseña: se genera una temporal y se guarda para regresarla en la respuesta
+        if not password:
+            password = generar_password_temporal()
+            self.password_temporal = password
 
         user = User(**validated_data)
         user.set_password(password)
+        # La contraseña la puso el admin (o el sistema), así que el usuario debe cambiarla al entrar
+        user.debe_cambiar_password = True
         user.save()
 
         if user.rol == "alumno":

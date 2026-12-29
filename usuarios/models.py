@@ -41,6 +41,9 @@ class Usuario(AbstractUser):
     last_name = models.CharField("Apellido(s)", max_length=100)
     rol = models.CharField(max_length=10, choices=ROLES)
     is_active = models.BooleanField(default=True)
+    # True cuando el admin le dio una contraseña temporal (al crearlo o al restablecerla):
+    # al iniciar sesión, el usuario debe cambiarla por una que solo él conozca.
+    debe_cambiar_password = models.BooleanField(default=False)
     
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = ['first_name', 'last_name', 'rol'] 
