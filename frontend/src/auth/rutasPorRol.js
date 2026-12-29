@@ -13,3 +13,15 @@ export function obtenerRutaInicio(rol) {
   }
   return null;
 }
+
+// Página donde el usuario cambia la contraseña temporal que le dio el admin
+export const RUTA_CAMBIAR_PASSWORD = "/cambiar-password";
+
+// A dónde va el usuario al iniciar sesión (o al abrir "/"):
+// si tiene una contraseña temporal, primero a cambiarla; si no, al inicio de su rol
+export function obtenerRutaDespuesDeLogin(usuario) {
+  if (usuario.debe_cambiar_password) {
+    return RUTA_CAMBIAR_PASSWORD;
+  }
+  return obtenerRutaInicio(usuario.rol);
+}

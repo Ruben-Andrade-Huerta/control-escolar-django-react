@@ -56,6 +56,14 @@ export const AuthProvider = ({ children }) => {
     return me;
   };
 
+  // Vuelve a pedir los datos del usuario a /me (por ejemplo, después de cambiar su contraseña,
+  // para que debe_cambiar_password ya venga en false)
+  const recargarUsuario = async () => {
+    const me = await getMe();
+    setUser(me);
+    return me;
+  };
+
   // Cerrar sesión a propósito (botón "Cerrar sesión")
   const logout = () => {
     logoutService();
@@ -82,7 +90,7 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, isAuthenticated: !!user, isLoading, motivoCierre }}>
+    <AuthContext.Provider value={{ user, login, logout, recargarUsuario, isAuthenticated: !!user, isLoading, motivoCierre }}>
       {children}
     </AuthContext.Provider>
   );

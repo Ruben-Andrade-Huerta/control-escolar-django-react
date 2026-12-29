@@ -10,6 +10,8 @@ import { GruposAdmin } from './pages/admin/GruposAdmin'
 import { MateriasAdmin } from './pages/admin/MateriasAdmin'
 import { DashboardDocente } from './pages/docente/DashboardDocente'
 import { DashboardAlumno } from './pages/alumno/DashboardAlumno'
+import { CambiarPasswordObligatorio } from './pages/CambiarPasswordObligatorio'
+import { RUTA_CAMBIAR_PASSWORD } from './auth/rutasPorRol'
 
 // Roles que pueden entrar a cada grupo de páginas (PrivateRoute manda a los demás a su propio inicio)
 const SOLO_ADMIN = ['admin'];
@@ -24,6 +26,14 @@ function App() {
           {/* "/" manda a la página de inicio del rol, o al login si no hay sesión */}
           <Route path='/' element={<RutaInicio />} />
           <Route path="/login" element={<Login />} />
+
+          {/* Cambio obligatorio de la contraseña temporal (cualquier rol) */}
+          <Route path={RUTA_CAMBIAR_PASSWORD} element={
+              <PrivateRoute permitirPasswordTemporal={true}>
+                <CambiarPasswordObligatorio />
+              </PrivateRoute>
+            }
+          />
 
           {/* ---------- Admin ---------- */}
           <Route path="/dashboard-admin" element={

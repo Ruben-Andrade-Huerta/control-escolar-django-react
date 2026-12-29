@@ -4,6 +4,7 @@ import { registerUser } from "../../services/usuarios";
 import { CamposAlumno } from "./CamposAlumno";
 import { CamposDocente } from "./CamposDocente";
 import { obtenerMensajeErrorUsuario } from "./usuariosHelpers";
+import { PopupPasswordTemporal } from "./PopupPasswordTemporal";
 import { convertirGrupo } from "./gruposHelpers";
 
 // Opciones de rol que se muestran como tarjetas (igual que en el mockup)
@@ -46,6 +47,8 @@ const CLASES_LABEL =
 
 export function ModalCrearUsuario({ onClose, onUsuarioCreado }) {
   const [errorServidor, setErrorServidor] = useState("");
+  // Usuario recién creado: mientras tenga valor, se muestra el popup con su contraseña temporal
+  const [usuarioCreado, setUsuarioCreado] = useState(null);
 
   const {
     register,
@@ -93,7 +96,7 @@ export function ModalCrearUsuario({ onClose, onUsuarioCreado }) {
       last_name: datos.last_name,
       email: datos.email,
       rol: datos.rol,
-      password: datos.password,
+      // Sin "password": el backend genera una contraseña temporal y la regresa en la respuesta
     };
 
     // Si es alumno, también se manda su perfil: matrícula y grupo
@@ -110,9 +113,21 @@ export function ModalCrearUsuario({ onClose, onUsuarioCreado }) {
 
     try {
       setErrorServidor("");
-      const usuarioCreado = await registerUser(nuevoUsuario);
-      onUsuarioCreado(usuarioCreado);
-      onClose();
+      const creado = await registerUser(nuevoUsuario);
+
+      // A la tabla se le pasa una copia SIN la contraseña temporal: no tiene por qué guardarla.
+      // { ...creado } copia el objeto y delete quita ese campo de la copia
+      const usuarioParaTabla = { ...creado };
+      delete usuarioParaTabla.password_temporal;
+      onUsuarioCreado(usuarioParaTabla);
+
+      // En lugar de cerrar, se muestra la temporal (solo se puede ver ahora).
+      // El modal se cierra cuando el admin da "Listo" en el popup.
+      if (creado.password_temporal) {
+        setUsuarioCreado(creado);
+      } else {
+        onClose();
+      }
     } catch (error) {
       console.error(error);
 
@@ -121,6 +136,18 @@ export function ModalCrearUsuario({ onClose, onUsuarioCreado }) {
       setErrorServidor(mensaje);
     }
   };
+
+  // Usuario ya creado: solo se muestra el popup con su contraseña temporal
+  if (usuarioCreado) {
+    return (
+      <PopupPasswordTemporal
+        titulo="Usuario creado"
+        nombre={`${usuarioCreado.first_name} ${usuarioCreado.last_name}`}
+        passwordTemporal={usuarioCreado.password_temporal}
+        onCerrar={onClose}
+      />
+    );
+  }
 
   return (
     // Fondo oscuro: al hacer clic fuera del modal, se cierra
@@ -256,67 +283,6 @@ export function ModalCrearUsuario({ onClose, onUsuarioCreado }) {
                   </span>
                 )}
               </div>
-
-              {/* Contraseña */}
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="password" className={CLASES_LABEL}>
-                  Contraseña
-                </label>
-                <input
-                  id="password"
-                  type="password"
-                  placeholder="••••••••"
-                  className={CLASES_INPUT}
-                  {...register("password", {
-                    required: "La contraseña es obligatoria",
-                    minLength: {
-                      value: 8,
-                      message: "Mínimo 8 caracteres",
-                    },
-                  })}
-                />
-                {errors.password && (
-                  <span className="text-[11px] text-danger-ccv">
-                    {errors.password.message}
-                  </span>
-                )}
-              </div>
-
-              {/* Confirmar contraseña */}
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="password_confirmation" className={CLASES_LABEL}>
-                  Confirmar contraseña
-                </label>
-                <input
-                  id="password_confirmation"
-                  type="password"
-                  placeholder="••••••••"
-                  className={CLASES_INPUT}
-                  {...register("password_confirmation", {
-                    validate: (value) => {
-                      const passwordActual = watch("password");
-
-                      // Validación 1: Debe existir
-                      if (!value) {
-                        return "Debes confirmar la contraseña";
-                      }
-
-                      // Validación 2: Deben coincidir
-                      if (value !== passwordActual) {
-                        return "Las contraseñas no coinciden";
-                      }
-
-                      // Todo está bien ✅
-                      return true;
-                    },
-                  })}
-                />
-                {errors.password_confirmation && (
-                  <span className="text-[11px] text-danger-ccv">
-                    {errors.password_confirmation.message}
-                  </span>
-                )}
-              </div>
             </div>
 
             {/* Rol: cada tarjeta es un radio button escondido */}
@@ -366,24 +332,27 @@ export function ModalCrearUsuario({ onClose, onUsuarioCreado }) {
           </div>
 
           {/* Pie */}
-          <div className="px-6 py-4 border-t border-border-ccv flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="bg-bg-ccv text-muted-ccv border border-border-ccv px-4 py-2 rounded-[8px] text-[13px] cursor-pointer transition hover:bg-[#eaedf3]"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="bg-primary-ccv text-white px-5 py-2 rounded-[8px] text-[13px] font-medium cursor-pointer flex items-center gap-1.5 transition hover:bg-[#0f2548] disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-                <path d="M3 8l3.5 3.5L13 4.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              {isSubmitting ? "Creando..." : "Crear usuario"}
-            </button>
+          <div className="px-6 py-4 border-t border-border-ccv flex items-center justify-between gap-2">
+            <p className="text-[11px] text-muted-ccv">Se generará una contraseña temporal automáticamente</p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="bg-bg-ccv text-muted-ccv border border-border-ccv px-4 py-2 rounded-[8px] text-[13px] cursor-pointer transition hover:bg-[#eaedf3]"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="bg-primary-ccv text-white px-5 py-2 rounded-[8px] text-[13px] font-medium cursor-pointer flex items-center gap-1.5 transition hover:bg-[#0f2548] disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                  <path d="M3 8l3.5 3.5L13 4.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                {isSubmitting ? "Creando..." : "Crear usuario"}
+              </button>
+            </div>
           </div>
         </form>
       </div>
