@@ -340,3 +340,106 @@ def resumen_dashboard(request):
         'alumnos_por_grupo': alumnos_por_grupo,
         'ultimos_usuarios': ultimos_usuarios,
     })
+
+
+# ===============================================
+# Resumen para el Dashboard del docente: sus clases (grupo + materia) y cuántos alumnos tiene
+@api_view(['GET'])
+@permission_classes([IsAuthenticated, IsDocenteRole])
+def resumen_docente(request):
+    docente = _get_docente_from_user(request.user)
+
+    # Un docente sin perfil (no se le capturó su número de empleado) todavía no tiene clases
+    if docente is None:
+        return Response({
+            'tiene_perfil': False,
+            'numero_empleado': None,
+            'clases': [],
+            'total_grupos': 0,
+            'total_materias': 0,
+            'total_alumnos': 0,
+        })
+
+    # Sus clases activas. annotate cuenta los alumnos activos del grupo de cada clase
+    asignaciones = (
+        GrupoMateria.objects
+        .filter(docente=docente, is_active=True)
+        .select_related('grupo', 'materia')
+        .annotate(total_alumnos=Count(
+            'grupo__alumno',
+            filter=Q(grupo__alumno__usuario__is_active=True),
+        ))
+        .order_by('grupo__grado', 'grupo__letra', 'materia__nombre')
+    )
+
+    clases = []
+    grupos_distintos = {}
+    materias_distintas = set()
+    for asignacion in asignaciones:
+        clases.append({
+            'id': asignacion.id,
+            'grupo': asignacion.grupo.nombre,
+            'turno': asignacion.grupo.turno,
+            'materia': asignacion.materia.nombre,
+            'clave': asignacion.materia.clave,
+            'total_alumnos': asignacion.total_alumnos,
+        })
+        # Un docente puede dar varias materias al mismo grupo: los alumnos de ese grupo se cuentan una vez
+        grupos_distintos[asignacion.grupo.id] = asignacion.total_alumnos
+        materias_distintas.add(asignacion.materia.id)
+
+    return Response({
+        'tiene_perfil': True,
+        'numero_empleado': docente.numero_empleado,
+        'clases': clases,
+        'total_grupos': len(grupos_distintos),
+        'total_materias': len(materias_distintas),
+        'total_alumnos': sum(grupos_distintos.values()),
+    })
+
+
+# ===============================================
+# Resumen para el Dashboard del alumno: su grupo y las materias que lleva (con su docente)
+@api_view(['GET'])
+@permission_classes([IsAuthenticated, IsAlumnoRole])
+def resumen_alumno(request):
+    alumno = _get_alumno_from_user(request.user)
+
+    if alumno is None:
+        return Response({
+            'tiene_perfil': False,
+            'matricula': None,
+            'grupo': None,
+            'materias': [],
+        })
+
+    grupo = None
+    materias = []
+    if alumno.grupo:
+        grupo = {
+            'nombre': alumno.grupo.nombre,
+            'turno': alumno.grupo.turno,
+            'nivel': alumno.grupo.nivel(),
+        }
+
+        asignaciones = (
+            GrupoMateria.objects
+            .filter(grupo=alumno.grupo, is_active=True)
+            .select_related('materia', 'docente__usuario')
+            .order_by('materia__nombre')
+        )
+        for asignacion in asignaciones:
+            usuario_docente = asignacion.docente.usuario
+            materias.append({
+                'id': asignacion.id,
+                'materia': asignacion.materia.nombre,
+                'clave': asignacion.materia.clave,
+                'docente': f"{usuario_docente.first_name} {usuario_docente.last_name}".strip(),
+            })
+
+    return Response({
+        'tiene_perfil': True,
+        'matricula': alumno.matricula,
+        'grupo': grupo,
+        'materias': materias,
+    })

@@ -10,3 +10,25 @@ export const fetchResumenDashboard = async () => {
     throw error;
   }
 };
+
+// Dashboard del docente: sus clases (grupo + materia) y totales
+export const fetchResumenDocente = async () => {
+  try {
+    const response = await api.get("gestion/docente/resumen/");
+    return response.data;
+  } catch (error) {
+    console.error("Error al obtener el resumen del docente", error);
+    throw error;
+  }
+};
+
+// Dashboard del alumno: su grupo y sus materias con su docente
+export const fetchResumenAlumno = async () => {
+  try {
+    const response = await api.get("gestion/alumno/resumen/");
+    return response.data;
+  } catch (error) {
+    console.error("Error al obtener el resumen del alumno", error);
+    throw error;
+  }
+};

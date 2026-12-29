@@ -79,7 +79,8 @@ const NOMBRES_DE_ROL = {
 
 // CICLO_ESCOLAR vive en constantes.js porque también lo usa el Dashboard
 
-export function NavbarAdmin({ titulo }) {
+// Barra superior de todas las páginas (admin, docente y alumno)
+export function Navbar({ titulo }) {
   const { user } = useAuth();
 
   let rol = "";

@@ -1,13 +1,13 @@
-import { SidebarAdmin } from "../../components/admin/SidebarAdmin";
+import { Sidebar } from "../../components/comun/Sidebar";
 import { DashboardContent } from "../../components/admin/DashboardContent";
-import { NavbarAdmin } from '../../components/admin/NavbarAdmin'
+import { Navbar } from "../../components/comun/Navbar";
 
 export function DashboardAdmin() {
     return(
         <div className="flex h-screen">
-            <SidebarAdmin/>
+            <Sidebar/>
             <div className="flex flex-col flex-1 min-w-0">
-                <NavbarAdmin titulo="Dashboard"/>
+                <Navbar titulo="Dashboard"/>
                 <DashboardContent/>
                 {/* <FooterAdmin/> */}
             </div>
