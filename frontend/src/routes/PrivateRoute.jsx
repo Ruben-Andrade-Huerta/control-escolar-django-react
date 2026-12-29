@@ -1,7 +1,7 @@
 import React from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../auth/authProvider';
-import { obtenerRutaInicio } from '../auth/rutasPorRol';
+import { obtenerRutaInicio, RUTA_CAMBIAR_PASSWORD } from '../auth/rutasPorRol';
 
 // Protege una página:
 // 1. Sin sesión → al login.
@@ -9,7 +9,9 @@ import { obtenerRutaInicio } from '../auth/rutasPorRol';
 //
 // Props:
 // - rolesPermitidos: ["admin"], ["docente"]... Si no se manda, cualquier usuario con sesión puede entrar.
-const PrivateRoute = ({ children, rolesPermitidos }) => {
+// - permitirPasswordTemporal: true solo en la página de cambiar contraseña. En las demás,
+//   un usuario con contraseña temporal es mandado primero a cambiarla.
+const PrivateRoute = ({ children, rolesPermitidos, permitirPasswordTemporal = false }) => {
   const { user, isAuthenticated, isLoading } = useAuth();
 
   // Mientras se revisa el token, no redirigir
@@ -19,6 +21,11 @@ const PrivateRoute = ({ children, rolesPermitidos }) => {
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
+  }
+
+  // Con contraseña temporal no se puede usar el sistema hasta cambiarla
+  if (user.debe_cambiar_password && !permitirPasswordTemporal) {
+    return <Navigate to={RUTA_CAMBIAR_PASSWORD} replace />;
   }
 
   if (rolesPermitidos && !rolesPermitidos.includes(user.rol)) {

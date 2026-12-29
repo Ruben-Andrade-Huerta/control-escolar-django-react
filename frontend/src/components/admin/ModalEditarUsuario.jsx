@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import dayjs from "dayjs";
-import { updateUser } from "../../services/usuarios";
+import { updateUser, restablecerPassword } from "../../services/usuarios";
 import { useAuth } from "../../auth/authProvider";
 import { ROLES, obtenerIniciales, obtenerColorAvatar, obtenerMensajeErrorUsuario } from "./usuariosHelpers";
 import { PopupCambiarEstado } from "./PopupCambiarEstado";
+import { PopupRestablecerPassword } from "./PopupRestablecerPassword";
+import { PopupPasswordTemporal } from "./PopupPasswordTemporal";
 import { CamposAlumno } from "./CamposAlumno";
 import { CamposDocente } from "./CamposDocente";
 import { convertirGrupo } from "./gruposHelpers";
@@ -21,6 +23,11 @@ export function ModalEditarUsuario({ usuario, onClose, onUsuarioActualizado }) {
   const [errorServidor, setErrorServidor] = useState("");
   const [mostrarPopupEstado, setMostrarPopupEstado] = useState(false);
   const [cambiandoEstado, setCambiandoEstado] = useState(false);
+
+  // Restablecer contraseña: popup de confirmación y, después, la temporal generada
+  const [mostrarPopupRestablecer, setMostrarPopupRestablecer] = useState(false);
+  const [restableciendo, setRestableciendo] = useState(false);
+  const [passwordTemporal, setPasswordTemporal] = useState(null);
 
   // Perfil de alumno (null si no es alumno o si todavía no tiene perfil)
   const esAlumno = usuario.rol === "alumno";
@@ -93,6 +100,12 @@ export function ModalEditarUsuario({ usuario, onClose, onUsuarioActualizado }) {
     esElMismoUsuario = true;
   }
 
+  // Texto del recuadro de contraseña: avisa si todavía no cambia su temporal
+  let textoEstadoPassword = "Genera una contraseña temporal para entregársela en persona";
+  if (usuario.debe_cambiar_password) {
+    textoEstadoPassword = "Aún no cambia su contraseña temporal";
+  }
+
   // Textos y colores de la barra de estado
   let textoEstado = "Inactivo";
   let colorPuntoEstado = "#bbb";
@@ -138,6 +151,31 @@ export function ModalEditarUsuario({ usuario, onClose, onUsuarioActualizado }) {
   };
 
   // Se llama cuando el admin confirma en el popup
+  // Se llama cuando el admin confirma "Sí, restablecer"
+  const restablecer = async () => {
+    try {
+      setRestableciendo(true);
+      setErrorServidor("");
+      const respuesta = await restablecerPassword(usuario.id);
+      setMostrarPopupRestablecer(false);
+      setPasswordTemporal(respuesta.password_temporal);
+
+      // En la tabla, el usuario queda marcado como "debe cambiar su contraseña"
+      onUsuarioActualizado({ ...usuario, debe_cambiar_password: true });
+    } catch (error) {
+      console.error(error);
+      setMostrarPopupRestablecer(false);
+
+      let mensaje = "No se pudo restablecer la contraseña.";
+      if (error.response && error.response.data && error.response.data.detail) {
+        mensaje = error.response.data.detail;
+      }
+      setErrorServidor(mensaje);
+    } finally {
+      setRestableciendo(false);
+    }
+  };
+
   const cambiarEstado = async () => {
     const nuevoEstado = !usuario.is_active;
 
@@ -306,6 +344,23 @@ export function ModalEditarUsuario({ usuario, onClose, onUsuarioActualizado }) {
               {esDocente && (
                 <CamposDocente register={register} errors={errors} numeroObligatorio={numeroObligatorio} />
               )}
+
+              {/* Contraseña: el admin genera una temporal (no se muestra para su propia cuenta) */}
+              {!esElMismoUsuario && (
+                <div className="px-3.5 py-2.5 bg-info-bg-ccv rounded-[8px] border border-[#B5D4F4] flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[12px] font-medium text-[#0C447C]">Contraseña</p>
+                    <p className="text-[11px] text-[#185FA5] mt-0.5">{textoEstadoPassword}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setMostrarPopupRestablecer(true)}
+                    className="flex-shrink-0 text-[12px] font-medium px-3 py-[5px] rounded-[7px] border border-[#85B7EB] bg-white text-[#185FA5] cursor-pointer transition hover:bg-[#f0f6fc]"
+                  >
+                    Restablecer contraseña
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Pie */}
@@ -346,6 +401,26 @@ export function ModalEditarUsuario({ usuario, onClose, onUsuarioActualizado }) {
           onCancelar={() => setMostrarPopupEstado(false)}
           onConfirmar={cambiarEstado}
           estaGuardando={cambiandoEstado}
+        />
+      )}
+
+      {/* Confirmar el restablecimiento */}
+      {mostrarPopupRestablecer && (
+        <PopupRestablecerPassword
+          nombre={nombreCompleto}
+          onCancelar={() => setMostrarPopupRestablecer(false)}
+          onConfirmar={restablecer}
+          estaGuardando={restableciendo}
+        />
+      )}
+
+      {/* La temporal generada (solo se puede ver aquí) */}
+      {passwordTemporal && (
+        <PopupPasswordTemporal
+          titulo="Contraseña restablecida"
+          nombre={nombreCompleto}
+          passwordTemporal={passwordTemporal}
+          onCerrar={() => setPasswordTemporal(null)}
         />
       )}
     </>

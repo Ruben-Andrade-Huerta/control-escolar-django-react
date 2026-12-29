@@ -1,6 +1,6 @@
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../auth/authProvider';
-import { obtenerRutaInicio } from '../auth/rutasPorRol';
+import { obtenerRutaDespuesDeLogin } from '../auth/rutasPorRol';
 
 // Para la dirección "/": con sesión, manda a la página de inicio del rol; sin sesión, al login
 const RutaInicio = () => {
@@ -11,7 +11,7 @@ const RutaInicio = () => {
   }
 
   if (isAuthenticated) {
-    const rutaInicio = obtenerRutaInicio(user.rol);
+    const rutaInicio = obtenerRutaDespuesDeLogin(user);
     if (rutaInicio !== null) {
       return <Navigate to={rutaInicio} replace />;
     }

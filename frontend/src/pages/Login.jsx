@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '../auth/authProvider';
 import { useNavigate, Navigate } from 'react-router-dom';
-import { obtenerRutaInicio } from '../auth/rutasPorRol';
+import { obtenerRutaDespuesDeLogin } from '../auth/rutasPorRol';
 
 export function Login() {
   const { register, handleSubmit, formState: { errors } } = useForm();
@@ -17,8 +17,8 @@ export function Login() {
       setIsLoading(true);
       const usuario = await login(data.email, data.password);
 
-      // Cada rol tiene su propia página de inicio
-      const rutaInicio = obtenerRutaInicio(usuario.rol);
+      // Cada rol tiene su propia página de inicio (o primero cambiar la contraseña temporal)
+      const rutaInicio = obtenerRutaDespuesDeLogin(usuario);
       if (rutaInicio === null) {
         setLoginError('Tu cuenta no tiene un rol válido. Contacta al administrador.');
         return;
@@ -34,7 +34,7 @@ export function Login() {
 
   // Si ya hay sesión (por ejemplo, alguien escribe /login a mano), se manda a su página de inicio
   if (isAuthenticated) {
-    const rutaInicio = obtenerRutaInicio(user.rol);
+    const rutaInicio = obtenerRutaDespuesDeLogin(user);
     if (rutaInicio !== null) {
       return <Navigate to={rutaInicio} replace />;
     }
