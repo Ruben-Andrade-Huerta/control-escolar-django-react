@@ -5,6 +5,8 @@ import { updateUser } from "../../services/usuarios";
 import { useAuth } from "../../auth/authProvider";
 import { ROLES, obtenerIniciales, obtenerColorAvatar } from "./usuariosHelpers";
 import { PopupCambiarEstado } from "./PopupCambiarEstado";
+import { CamposAlumno } from "./CamposAlumno";
+import { convertirGrupo } from "./gruposHelpers";
 
 // Clases que comparten todos los inputs del formulario (iguales a ModalCrearUsuario)
 const CLASES_INPUT =
@@ -19,6 +21,22 @@ export function ModalEditarUsuario({ usuario, onClose, onUsuarioActualizado }) {
   const [mostrarPopupEstado, setMostrarPopupEstado] = useState(false);
   const [cambiandoEstado, setCambiandoEstado] = useState(false);
 
+  // Perfil de alumno (null si no es alumno o si todavía no tiene perfil)
+  const esAlumno = usuario.rol === "alumno";
+  const perfil = usuario.perfil_alumno;
+
+  // Valores iniciales de matrícula y grupo. El select trabaja con texto: "" = sin grupo
+  let matriculaInicial = "";
+  let grupoInicial = "";
+  let grupoActual = null;
+  if (perfil) {
+    matriculaInicial = perfil.matricula;
+    if (perfil.grupo !== null) {
+      grupoInicial = String(perfil.grupo);
+      grupoActual = perfil.grupo;
+    }
+  }
+
   // El formulario empieza con los datos actuales del usuario
   const {
     register,
@@ -29,6 +47,8 @@ export function ModalEditarUsuario({ usuario, onClose, onUsuarioActualizado }) {
       first_name: usuario.first_name,
       last_name: usuario.last_name,
       email: usuario.email,
+      matricula: matriculaInicial,
+      grupo: grupoInicial,
     },
   });
 
@@ -59,13 +79,18 @@ export function ModalEditarUsuario({ usuario, onClose, onUsuarioActualizado }) {
     clasesBotonEstado = "border-[#f5ddb8] text-[#854F0B]";
   }
 
-  // Guardar cambios de nombre, apellido y correo
+  // Guardar cambios de nombre, apellido y correo (y matrícula y grupo si es alumno)
   const onSubmitForm = async (datos) => {
     const cambios = {
       first_name: datos.first_name,
       last_name: datos.last_name,
       email: datos.email,
     };
+
+    if (esAlumno) {
+      cambios.matricula = datos.matricula;
+      cambios.grupo = convertirGrupo(datos.grupo);
+    }
 
     try {
       setErrorServidor("");
@@ -74,9 +99,18 @@ export function ModalEditarUsuario({ usuario, onClose, onUsuarioActualizado }) {
       onClose();
     } catch (error) {
       console.error(error);
-      setErrorServidor(
-        "No se pudieron guardar los cambios. Revisa que el correo no esté registrado."
-      );
+
+      // Mensaje según lo que responda el backend
+      let mensaje = "No se pudieron guardar los cambios.";
+      if (error.response && error.response.data) {
+        const datosError = error.response.data;
+        if (datosError.matricula) {
+          mensaje = datosError.matricula[0];
+        } else if (datosError.email) {
+          mensaje = "Ya existe un usuario con ese correo.";
+        }
+      }
+      setErrorServidor(mensaje);
     }
   };
 
@@ -239,6 +273,11 @@ export function ModalEditarUsuario({ usuario, onClose, onUsuarioActualizado }) {
                   )}
                 </div>
               </div>
+
+              {/* Matrícula y grupo: solo para alumnos */}
+              {esAlumno && (
+                <CamposAlumno register={register} errors={errors} grupoActual={grupoActual} />
+              )}
             </div>
 
             {/* Pie */}

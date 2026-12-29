@@ -32,7 +32,9 @@ class UsuarioViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         user = self.request.user
         if getattr(user, 'rol', None) == 'admin':
-            return Usuario.objects.all()
+            # select_related trae el perfil de alumno y su grupo en la misma consulta.
+            # Sin esto, por cada usuario de la lista se haría una consulta extra (perfil_alumno).
+            return Usuario.objects.all().select_related('alumno__grupo')
         # Docente/Alumno: no pueden listar (se bloquea en get_permissions), pero por seguridad:
         return Usuario.objects.none()
 

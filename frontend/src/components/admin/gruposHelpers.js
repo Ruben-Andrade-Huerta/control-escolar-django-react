@@ -27,3 +27,11 @@ export const LETRAS = ["A", "B", "C"];
 export function obtenerTextoIcono(nombre) {
   return nombre.replaceAll("°", "");
 }
+
+// El select de grupo regresa texto: "" (sin grupo) o "9". El backend espera null o el número.
+export function convertirGrupo(valor) {
+  if (valor === "" || valor === undefined || valor === null) {
+    return null;
+  }
+  return Number(valor);
+}
