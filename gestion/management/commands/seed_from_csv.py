@@ -232,7 +232,8 @@ class Command(BaseCommand):
                                 summary['docentes_skipped'] += 1
                                 continue
 
-                            cedula = (row.get('cedula') or '').strip()
+                            # La cédula es opcional: si viene vacía se guarda como None (NULL), no como ""
+                            cedula = (row.get('cedula') or '').strip() or None
                             docente = Docente(usuario=usuario, cedula=cedula)
                             try:
                                 docente.full_clean()
