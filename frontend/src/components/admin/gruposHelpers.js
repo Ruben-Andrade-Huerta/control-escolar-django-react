@@ -8,6 +8,7 @@ export const TURNOS = {
 
 export const GRADOS = [1, 2, 3, 4, 5, 6];
 
+
 // Igual que el método nivel() del modelo Grupo en Django
 export function obtenerNivel(grado) {
   if (grado >= 1 && grado <= 3) {
@@ -19,11 +20,10 @@ export function obtenerNivel(grado) {
   return "Desconocido";
 }
 
-// Texto corto del cuadrito del grupo. Ej. "Grupo 1A" → "1A", "3°B" → "3B"
+// Letras de grupo que usa el CCV
+export const LETRAS = ["A", "B", "C"];
+
+// Texto corto del cuadrito del grupo. Ej. "5°A" → "5A"
 export function obtenerTextoIcono(nombre) {
-  let texto = nombre;
-  texto = texto.replace("Grupo", "");
-  texto = texto.replaceAll("°", "");
-  texto = texto.replaceAll(" ", "");
-  return texto.substring(0, 2).toUpperCase();
+  return nombre.replaceAll("°", "");
 }

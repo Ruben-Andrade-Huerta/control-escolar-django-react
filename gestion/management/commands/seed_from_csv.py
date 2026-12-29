@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.conf import settings
 
-from gestion.models import Grupo, Alumno, Docente, Especialidad, Materia, GrupoMateria
+from gestion.models import Grupo, Alumno, Docente, Especialidad, Materia, GrupoMateria, separar_grado_y_letra
 
 User = get_user_model()
 
@@ -19,6 +19,20 @@ DEFAULT_ESPECIALIDADES_CSV = os.path.join('data', 'especialidades.csv')
 DEFAULT_DOCENTES_CSV = os.path.join('data', 'docentes.csv')
 DEFAULT_ALUMNOS_CSV = os.path.join('data', 'alumnos.csv')
 DEFAULT_GRUPOMATERIA_CSV = os.path.join('data', 'grupomateria.csv')
+
+def buscar_grupo_por_nombre(texto):
+    # Los CSV traen nombres como "Grupo 5A"; en la base el grupo se identifica por grado + letra.
+    # Si no se encuentra, lanza Grupo.DoesNotExist (igual que Grupo.objects.get).
+    resultado = separar_grado_y_letra(texto)
+    if resultado is None:
+        raise Grupo.DoesNotExist(f'Nombre de grupo no válido: "{texto}"')
+
+    grado, letra = resultado
+    # .first(): si existiera el mismo grupo en los dos turnos, se toma el primero creado
+    grupo = Grupo.objects.filter(grado=grado, letra=letra).order_by('id').first()
+    if grupo is None:
+        raise Grupo.DoesNotExist(f'No existe el grupo "{texto}"')
+    return grupo
 
 def str_to_bool(v):
     if v is None:
@@ -117,10 +131,21 @@ class Command(BaseCommand):
                             nombre = (row.get('nombre') or '').strip()
                             if not nombre:
                                 continue
-                            grado = row.get('grado') or 1
                             turno = (row.get('turno') or 'matutino').strip()
                             is_active = str_to_bool(row.get('is_active', True))
-                            g, created = Grupo.objects.get_or_create(nombre=nombre, defaults={'grado':int(grado), 'turno':turno, 'is_active': is_active})
+
+                            # El nombre del CSV ("Grupo 5A") se separa en grado y letra
+                            resultado = separar_grado_y_letra(nombre)
+                            if resultado is None:
+                                raise ValueError(f'nombre de grupo no válido: "{nombre}"')
+                            grado, letra = resultado
+
+                            g, created = Grupo.objects.get_or_create(
+                                grado=grado,
+                                letra=letra,
+                                turno=turno,
+                                defaults={'is_active': is_active},
+                            )
                             if created:
                                 summary['grupos_created'] += 1
                         except Exception as e:
@@ -286,7 +311,7 @@ class Command(BaseCommand):
                                     grupo = None
                             elif row.get('grupo_nombre'):
                                 try:
-                                    grupo = Grupo.objects.get(nombre=row.get('grupo_nombre').strip())
+                                    grupo = buscar_grupo_por_nombre(row.get('grupo_nombre').strip())
                                 except Grupo.DoesNotExist:
                                     self.stderr.write(f"L{ i }: Grupo {row.get('grupo_nombre')} no existe. Se crea Alumno sin grupo.")
                                     grupo = None
@@ -360,7 +385,7 @@ class Command(BaseCommand):
                             # resolver grupo por nombre
                             if row.get('grupo'):
                                 try:
-                                    grupo = Grupo.objects.get(nombre=row.get('grupo').strip())
+                                    grupo = buscar_grupo_por_nombre(row.get('grupo').strip())
                                 except Grupo.DoesNotExist:
                                     grupo = None
 

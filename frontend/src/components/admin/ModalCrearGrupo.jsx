@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { createGrupo } from "../../services/grupos";
-import { TURNOS, GRADOS, obtenerNivel, obtenerTextoIcono } from "./gruposHelpers";
+import { TURNOS, GRADOS, LETRAS, obtenerNivel } from "./gruposHelpers";
 
 // Clases que comparten todos los inputs del formulario (iguales a ModalCrearUsuario)
 const CLASES_INPUT =
@@ -17,34 +17,31 @@ export function ModalCrearGrupo({ onClose, onGrupoCreado }) {
     register,
     handleSubmit,
     watch,
-    formState: { errors, isSubmitting },
+    formState: { isSubmitting },
   } = useForm({
     defaultValues: {
-      nombre: "",
       grado: "1",
+      letra: "A",
       turno: "matutino",
     },
   });
 
-  // Valores para la vista previa (se actualizan mientras se escribe)
-  const nombre = watch("nombre");
+  // Valores para la vista previa (se actualizan al cambiar los selects)
   const grado = Number(watch("grado"));
+  const letra = watch("letra");
   const turno = watch("turno");
 
-  let nombrePreview = "Nombre del grupo";
-  let iconoPreview = "?";
-  if (nombre) {
-    nombrePreview = nombre;
-    iconoPreview = obtenerTextoIcono(nombre);
-  }
+  // El nombre ya no se escribe: se arma igual que en el backend (5 y "A" → "5°A")
+  const nombrePreview = `${grado}°${letra}`;
+  const iconoPreview = `${grado}${letra}`;
 
   const subtituloPreview = `${grado}° Grado · ${obtenerNivel(grado)}`;
   const turnoPreview = TURNOS[turno];
 
   const onSubmitForm = async (datos) => {
     const nuevoGrupo = {
-      nombre: datos.nombre,
       grado: Number(datos.grado),
+      letra: datos.letra,
       turno: datos.turno,
     };
 
@@ -56,11 +53,11 @@ export function ModalCrearGrupo({ onClose, onGrupoCreado }) {
     } catch (error) {
       console.error(error);
 
-      // Si el backend explica el problema del nombre (por ejemplo, que ya existe), se muestra ese mensaje.
-      // DRF manda los errores así: { nombre: ["Ya existe un grupo ..."] }
+      // Si el backend explica el problema (por ejemplo, que el grupo ya existe), se muestra ese mensaje.
+      // DRF manda los errores generales así: { non_field_errors: ["Ya existe el grupo 5°A ..."] }
       let mensaje = "No se pudo crear el grupo. Inténtalo de nuevo.";
-      if (error.response && error.response.data && error.response.data.nombre) {
-        mensaje = error.response.data.nombre[0];
+      if (error.response && error.response.data && error.response.data.non_field_errors) {
+        mensaje = error.response.data.non_field_errors[0];
       }
       setErrorServidor(mensaje);
     }
@@ -124,26 +121,7 @@ export function ModalCrearGrupo({ onClose, onGrupoCreado }) {
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              {/* Nombre */}
-              <div className="col-span-2 flex flex-col gap-1.5">
-                <label htmlFor="grupo_nombre" className={CLASES_LABEL}>
-                  Nombre del grupo
-                </label>
-                <input
-                  id="grupo_nombre"
-                  type="text"
-                  placeholder="Ej. 3°A"
-                  className={CLASES_INPUT}
-                  {...register("nombre", {
-                    required: "El nombre es obligatorio",
-                  })}
-                />
-                {errors.nombre && (
-                  <span className="text-[11px] text-danger-ccv">{errors.nombre.message}</span>
-                )}
-              </div>
-
+            <div className="grid grid-cols-3 gap-3">
               {/* Grado */}
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="grupo_grado" className={CLASES_LABEL}>
@@ -156,7 +134,25 @@ export function ModalCrearGrupo({ onClose, onGrupoCreado }) {
                 >
                   {GRADOS.map((numero) => (
                     <option key={numero} value={numero}>
-                      {numero}° Grado · {obtenerNivel(numero)}
+                      {numero}° Grado
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Letra */}
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="grupo_letra" className={CLASES_LABEL}>
+                  Grupo
+                </label>
+                <select
+                  id="grupo_letra"
+                  className={`${CLASES_INPUT} cursor-pointer`}
+                  {...register("letra")}
+                >
+                  {LETRAS.map((opcion) => (
+                    <option key={opcion} value={opcion}>
+                      {opcion}
                     </option>
                   ))}
                 </select>

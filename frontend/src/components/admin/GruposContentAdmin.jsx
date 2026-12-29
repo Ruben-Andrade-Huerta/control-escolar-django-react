@@ -14,11 +14,13 @@ const GRUPOS_POR_PAGINA = 8;
 
 // Regresa solo los grupos que cumplen con la búsqueda y los filtros
 function filtrarGrupos(grupos, busqueda, filtroGrado, filtroTurno, filtroEstado) {
-  const textoBuscado = busqueda.toLowerCase();
+  // Se quita el "°" para que buscar "5a" encuentre "5°A"
+  const textoBuscado = busqueda.toLowerCase().replaceAll("°", "");
 
   return grupos.filter((grupo) => {
     // Búsqueda por nombre
-    const coincideBusqueda = grupo.nombre.toLowerCase().includes(textoBuscado);
+    const nombreSinGrado = grupo.nombre.toLowerCase().replaceAll("°", "");
+    const coincideBusqueda = nombreSinGrado.includes(textoBuscado);
 
     // Filtro por grado ("" = todos los grados). El select regresa texto, por eso se compara con String()
     let coincideGrado = true;
@@ -296,7 +298,7 @@ export function GruposContent() {
             type="text"
             value={busqueda}
             onChange={cambiarBusqueda}
-            placeholder="Buscar por nombre..."
+            placeholder="Buscar grupo (ej. 5A)..."
             className="w-full h-[38px] border border-border-ccv rounded-[8px] pl-[35px] pr-3 text-[13px] text-text-ccv bg-white outline-none transition focus:border-primary-ccv placeholder:text-[#bbb]"
           />
         </div>

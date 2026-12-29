@@ -1,6 +1,25 @@
 from django.db import models
-from django.db.models.functions import Lower
 from usuarios.models import Usuario
+
+
+def separar_grado_y_letra(texto):
+    # Convierte textos como "Grupo 5A", "5°A" o "5a" en (5, "A").
+    # Regresa None si el texto no tiene ese formato.
+    limpio = texto.upper()
+    limpio = limpio.replace("GRUPO", "")
+    limpio = limpio.replace("°", "")
+    limpio = limpio.replace(" ", "")
+
+    if len(limpio) != 2:
+        return None
+
+    numero = limpio[0]
+    letra = limpio[1]
+    if not numero.isdigit():
+        return None
+
+    return int(numero), letra
+
 
 # Create your models here.
 class Grupo(models.Model):
@@ -11,22 +30,36 @@ class Grupo(models.Model):
     )
     
     GRADOS = [(i, str(i)) for i in range(1,7)]
+
+    # Letras de grupo que usa el CCV
+    LETRAS = (
+        ('A', 'A'),
+        ('B', 'B'),
+        ('C', 'C'),
+    )
     
-    nombre = models.CharField(max_length=50)
+    # El nombre ya no se escribe: se arma solo con el grado y la letra (ver save()).
+    # editable=False hace que no aparezca en formularios y que el API lo trate como solo lectura.
+    nombre = models.CharField(max_length=50, editable=False)
     grado = models.PositiveSmallIntegerField(choices=GRADOS) #1 al 6
+    letra = models.CharField(max_length=1, choices=LETRAS)
     turno = models.CharField(max_length=20, choices=TURNOS)
     is_active = models.BooleanField(default=True)
 
     class Meta:
         constraints = [
-            # No puede haber dos grupos con el mismo nombre en el mismo turno.
-            # Lower('nombre') hace que "Grupo 5A" y "grupo 5a" cuenten como el mismo.
+            # No puede haber dos grupos con el mismo grado y letra en el mismo turno.
+            # Ej. "5°A" matutino y "5°A" vespertino sí pueden existir.
             models.UniqueConstraint(
-                Lower('nombre'),
-                'turno',
-                name='grupo_nombre_turno_unico',
+                fields=['grado', 'letra', 'turno'],
+                name='grupo_grado_letra_turno_unico',
             ),
         ]
+
+    def save(self, *args, **kwargs):
+        # Antes de guardar, el nombre se arma con el grado y la letra: 5 y "A" → "5°A"
+        self.nombre = f"{self.grado}°{self.letra}"
+        super().save(*args, **kwargs)
     
     def nivel(self):
         if 1<= self.grado <=3:

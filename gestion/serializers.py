@@ -8,37 +8,40 @@ class GrupoSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Grupo
-        fields = ['id', 'nombre', 'grado', 'turno', 'is_active', 'total_alumnos']
+        # "nombre" es de solo lectura (editable=False en el modelo): se arma con grado y letra
+        fields = ['id', 'nombre', 'grado', 'letra', 'turno', 'is_active', 'total_alumnos']
+        # Se apaga la validación automática de DRF para la regla grado + letra + turno,
+        # porque su mensaje sale en inglés; la hacemos nosotros en validate() con un mensaje claro
+        validators = []
 
     def get_total_alumnos(self, grupo):
         # alumno_set = todos los Alumno cuyo campo "grupo" apunta a este grupo
         return grupo.alumno_set.count()
 
-    def validate_nombre(self, nombre):
-        # Quita espacios al inicio y al final (" 5A " → "5A")
-        return nombre.strip()
-
     def validate(self, datos):
-        # Al editar, si no mandan nombre o turno, se usan los que ya tiene el grupo
-        nombre = datos.get('nombre')
+        # Al editar, si no mandan grado, letra o turno, se usan los que ya tiene el grupo
+        grado = datos.get('grado')
+        letra = datos.get('letra')
         turno = datos.get('turno')
         if self.instance:
-            if nombre is None:
-                nombre = self.instance.nombre
+            if grado is None:
+                grado = self.instance.grado
+            if letra is None:
+                letra = self.instance.letra
             if turno is None:
                 turno = self.instance.turno
 
-        # ¿Ya existe otro grupo con ese nombre en ese turno? (iexact = sin importar mayúsculas)
-        repetidos = Grupo.objects.filter(nombre__iexact=nombre, turno=turno)
+        # ¿Ya existe otro grupo con el mismo grado, letra y turno?
+        repetidos = Grupo.objects.filter(grado=grado, letra=letra, turno=turno)
 
         # Al editar, el propio grupo no cuenta como repetido
         if self.instance:
             repetidos = repetidos.exclude(pk=self.instance.pk)
 
         if repetidos.exists():
-            raise serializers.ValidationError({
-                'nombre': f'Ya existe un grupo "{nombre}" en el turno {turno}.'
-            })
+            raise serializers.ValidationError(
+                f'Ya existe el grupo {grado}°{letra} en el turno {turno}.'
+            )
 
         return datos
         
