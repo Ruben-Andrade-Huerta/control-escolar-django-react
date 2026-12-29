@@ -9,34 +9,10 @@ import {
 import dayjs from "dayjs";
 import { fetchUsuarios } from "../../services/usuarios";
 import { ModalCrearUsuario } from "./ModalCrearUsuario";
+import { ModalEditarUsuario } from "./ModalEditarUsuario";
+import { ROLES, obtenerIniciales, obtenerColorAvatar } from "./usuariosHelpers";
 
 const USUARIOS_POR_PAGINA = 8;
-
-// Colores del avatar (iguales al mockup); a cada usuario le toca uno según su id
-const COLORES_AVATAR = ["#185FA5", "#0F6E56", "#854F0B", "#1a3a6b", "#7F77DD", "#C0392B"];
-
-// Texto y colores de la etiqueta de cada rol
-const ROLES = {
-  admin: { texto: "Administrador", clases: "bg-info-bg-ccv text-[#185FA5]" },
-  docente: { texto: "Docente", clases: "bg-success-bg-ccv text-success-ccv" },
-  alumno: { texto: "Alumno", clases: "bg-warning-bg-ccv text-warning-ccv" },
-};
-
-function obtenerIniciales(usuario) {
-  let iniciales = "";
-  if (usuario.first_name) {
-    iniciales = iniciales + usuario.first_name[0];
-  }
-  if (usuario.last_name) {
-    iniciales = iniciales + usuario.last_name[0];
-  }
-  return iniciales.toUpperCase();
-}
-
-function obtenerColorAvatar(usuario) {
-  const posicion = usuario.id % COLORES_AVATAR.length;
-  return COLORES_AVATAR[posicion];
-}
 
 // Regresa solo los usuarios que cumplen con la búsqueda y los filtros
 function filtrarUsuarios(usuarios, busqueda, filtroRol, filtroEstado) {
@@ -154,6 +130,8 @@ function IconoOrden({ orden }) {
 export function UsuariosContent() {
   const [data, setData] = useState([]);
   const [showModal, setShowModal] = useState(false);
+  // Usuario al que se le hizo clic en la tabla (null = modal de editar cerrado)
+  const [usuarioSeleccionado, setUsuarioSeleccionado] = useState(null);
   const [sorting, setSorting] = useState([]);
 
   // Búsqueda y filtros
@@ -185,6 +163,10 @@ export function UsuariosContent() {
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
+    // Por defecto la tabla regresa a la página 1 cada vez que cambian los datos.
+    // Se apaga para que al editar un usuario de la página 3 sigas en la página 3.
+    // Cuando cambian la búsqueda o los filtros sí se regresa a la página 1 (ver cambiarBusqueda, etc.)
+    autoResetPageIndex: false,
     initialState: {
       pagination: {
         pageSize: USUARIOS_POR_PAGINA,
@@ -199,6 +181,33 @@ export function UsuariosContent() {
   // Cuando el modal crea un usuario, se agrega a la lista sin volver a pedirla al backend
   const agregarUsuario = (usuarioCreado) => {
     setData([...data, usuarioCreado]);
+  };
+
+  // Cuando el modal de editar guarda, se reemplaza ese usuario en la lista
+  const actualizarUsuario = (usuarioActualizado) => {
+    const nuevaLista = data.map((usuario) => {
+      if (usuario.id === usuarioActualizado.id) {
+        return usuarioActualizado;
+      }
+      return usuario;
+    });
+    setData(nuevaLista);
+  };
+
+  // Al cambiar la búsqueda o un filtro, se regresa a la página 1
+  const cambiarBusqueda = (event) => {
+    setBusqueda(event.target.value);
+    table.setPageIndex(0);
+  };
+
+  const cambiarFiltroRol = (event) => {
+    setFiltroRol(event.target.value);
+    table.setPageIndex(0);
+  };
+
+  const cambiarFiltroEstado = (event) => {
+    setFiltroEstado(event.target.value);
+    table.setPageIndex(0);
   };
 
   // Contadores (de todos los usuarios, sin filtros)
@@ -278,14 +287,14 @@ export function UsuariosContent() {
           <input
             type="text"
             value={busqueda}
-            onChange={(event) => setBusqueda(event.target.value)}
+            onChange={cambiarBusqueda}
             placeholder="Buscar por nombre o correo..."
             className="w-full h-[38px] border border-border-ccv rounded-[8px] pl-[35px] pr-3 text-[13px] text-text-ccv bg-white outline-none transition focus:border-primary-ccv placeholder:text-[#bbb]"
           />
         </div>
         <select
           value={filtroRol}
-          onChange={(event) => setFiltroRol(event.target.value)}
+          onChange={cambiarFiltroRol}
           className="h-[38px] border border-border-ccv rounded-[8px] px-3 text-[13px] text-text-ccv bg-white outline-none cursor-pointer focus:border-primary-ccv"
         >
           <option value="">Todos los roles</option>
@@ -295,7 +304,7 @@ export function UsuariosContent() {
         </select>
         <select
           value={filtroEstado}
-          onChange={(event) => setFiltroEstado(event.target.value)}
+          onChange={cambiarFiltroEstado}
           className="h-[38px] border border-border-ccv rounded-[8px] px-3 text-[13px] text-text-ccv bg-white outline-none cursor-pointer focus:border-primary-ccv"
         >
           <option value="">Todos los estados</option>
@@ -327,7 +336,8 @@ export function UsuariosContent() {
             {table.getRowModel().rows.map((row) => (
               <tr
                 key={row.id}
-                className="border-b border-[#f0f2f7] last:border-b-0 transition hover:bg-hover-ccv"
+                onClick={() => setUsuarioSeleccionado(row.original)}
+                className="border-b border-[#f0f2f7] last:border-b-0 cursor-pointer transition hover:bg-hover-ccv"
               >
                 {row.getVisibleCells().map((cell) => (
                   <td key={cell.id} className="px-4 py-[13px] text-text-ccv align-middle">
@@ -391,6 +401,14 @@ export function UsuariosContent() {
         <ModalCrearUsuario
           onClose={() => setShowModal(false)}
           onUsuarioCreado={agregarUsuario}
+        />
+      )}
+
+      {usuarioSeleccionado && (
+        <ModalEditarUsuario
+          usuario={usuarioSeleccionado}
+          onClose={() => setUsuarioSeleccionado(null)}
+          onUsuarioActualizado={actualizarUsuario}
         />
       )}
     </div>
