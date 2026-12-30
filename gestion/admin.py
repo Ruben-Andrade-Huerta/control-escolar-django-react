@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Alumno, Docente, Grupo, GrupoMateria, Materia, Especialidad, CicloEscolar, PeriodoAcademico
+from .models import Alumno, Docente, Grupo, GrupoMateria, Materia, Especialidad, CicloEscolar, PeriodoAcademico, Calificacion, Asistencia
 from usuarios.models import Usuario
 from django import forms
 
@@ -37,3 +37,5 @@ admin.site.register(Materia)
 admin.site.register(Especialidad)
 admin.site.register(CicloEscolar)
 admin.site.register(PeriodoAcademico)
+admin.site.register(Calificacion)
+admin.site.register(Asistencia)

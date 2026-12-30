@@ -6,7 +6,7 @@ from django.db.models import Subquery, OuterRef, Prefetch, Count, Q
 
 from .serializers import GrupoSerializer, AlumnoSerializer, DocenteSerializer, MateriaSerializer, MateriaAdminSerializer, GrupoMateriaSerializer
 from .serializers import CicloEscolarSerializer, PeriodoAcademicoSerializer
-from .models import Grupo, Materia, Alumno, Docente, GrupoMateria, CicloEscolar, PeriodoAcademico
+from .models import Grupo, Materia, Alumno, Docente, GrupoMateria, CicloEscolar, PeriodoAcademico, Calificacion, Asistencia
 from . import reglas_ciclos
 from .reglas_ciclos import ReglaNoCumplida
 from usuarios.models import Usuario
@@ -14,6 +14,17 @@ from usuarios.models import Usuario
 from usuarios.permissions import IsAdminRole, IsDocenteRole, IsAlumnoRole, ReadOnly
 
 # --------- Helpers de obtención segura ----------
+
+def _mensaje_si_tiene_evaluaciones(total_calificaciones, total_asistencias, que_se_borra):
+    """Regresa el mensaje de "no se puede borrar" si hay calificaciones o asistencias, o "" si no hay.
+    Se usa antes de borrar alumnos, clases y periodos (todos con on_delete=PROTECT)."""
+    if total_calificaciones == 0 and total_asistencias == 0:
+        return ""
+    return (
+        f"No se puede eliminar {que_se_borra}: tiene {total_calificaciones} calificación(es) "
+        f"y {total_asistencias} asistencia(s) registradas."
+    )
+
 def _get_docente_from_user(user):
     # Regresa instancia Docente o None
     try:
@@ -186,6 +197,18 @@ class AlumnoView(viewsets.ModelViewSet):
 
         return Alumno.objects.none()
 
+    def destroy(self, request, *args, **kwargs):
+        # Un alumno con calificaciones o asistencias no se borra (on_delete=PROTECT)
+        alumno = self.get_object()
+        mensaje = _mensaje_si_tiene_evaluaciones(
+            alumno.calificaciones.count(),
+            alumno.asistencias.count(),
+            "a este alumno",
+        )
+        if mensaje:
+            return Response({"detail": mensaje}, status=status.HTTP_400_BAD_REQUEST)
+        return super().destroy(request, *args, **kwargs)
+
 # ===============================================
 class DocenteView(viewsets.ModelViewSet):
     serializer_class = DocenteSerializer
@@ -257,12 +280,16 @@ class GrupoMateriaView(viewsets.ModelViewSet):
         return GrupoMateria.objects.none()
 
     def destroy(self, request, *args, **kwargs):
-        instance = self.get_object()
-        # Restricciones de eliminación: para Calificacion/Asistencia ligadas a este GM, bloquear.
-        # if Calificacion.objects.filter(grupo=instance.grupo, materia=instance.materia, docente=instance.docente).exists():
-        #     return Response({"detail": "No se puede eliminar: existen calificaciones asociadas."}, status=status.HTTP_400_BAD_REQUEST)
-        # if Asistencia.objects.filter(grupo=instance.grupo, materia=instance.materia, docente=instance.docente).exists():
-        #     return Response({"detail": "No se puede eliminar: existen asistencias asociadas."}, status=status.HTTP_400_BAD_REQUEST)
+        # Una clase con calificaciones o asistencias (aunque estén anuladas) no se borra: es historial.
+        # Sin esta revisión, on_delete=PROTECT haría fallar el borrado con un error 500.
+        clase = self.get_object()
+        mensaje = _mensaje_si_tiene_evaluaciones(
+            Calificacion.objects.filter(grupo_materia=clase).count(),
+            Asistencia.objects.filter(grupo_materia=clase).count(),
+            "esta clase",
+        )
+        if mensaje:
+            return Response({"detail": mensaje}, status=status.HTTP_400_BAD_REQUEST)
         return super().destroy(request, *args, **kwargs)
 
 # ===============================================
@@ -531,6 +558,13 @@ class PeriodoAcademicoView(viewsets.ModelViewSet):
                 {"detail": f"Solo se puede eliminar un periodo en estado Próximo. {periodo.nombre} está {periodo.get_estado_display().lower()}."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        mensaje = _mensaje_si_tiene_evaluaciones(
+            periodo.calificaciones.count(),
+            periodo.asistencias.count(),
+            f"el periodo {periodo.nombre}",
+        )
+        if mensaje:
+            return Response({"detail": mensaje}, status=status.HTTP_400_BAD_REQUEST)
         return super().destroy(request, *args, **kwargs)
 
     # POST /api/gestion/periodos/<id>/activar/
