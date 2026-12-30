@@ -140,3 +140,72 @@ class GrupoMateria(models.Model):
     
     def __str__(self):
         return f"{self.grupo} - {self.materia} ({self.docente})"
+
+# ===============================================
+# Ciclo escolar y periodos académicos
+# Dos niveles: el CicloEscolar es el año (ej. "2026–2027") y dentro tiene sus
+# PeriodoAcademico (Primer Parcial, Segundo Parcial, Examen Final...).
+# Las reglas completas están en la tarjeta de Trello "Crear modelos CicloEscolar y PeriodoAcademico".
+
+ESTADOS_DE_PERIODO = (
+    ('proximo', 'Próximo'),
+    ('activo', 'Activo'),
+    ('cerrado', 'Cerrado'),
+)
+
+
+class CicloEscolar(models.Model):
+    nombre = models.CharField(max_length=20, unique=True)
+    fecha_inicio = models.DateField()
+    fecha_fin = models.DateField()
+    # El estado solo cambia con activar() y cerrar(), nunca editándolo directo
+    estado = models.CharField(max_length=10, choices=ESTADOS_DE_PERIODO, default='proximo')
+
+    class Meta:
+        ordering = ['-fecha_inicio']
+        constraints = [
+            # Restricción parcial: "estado" solo tiene que ser único cuando vale 'activo'.
+            # Así la base de datos misma impide que haya dos ciclos activos.
+            models.UniqueConstraint(
+                fields=['estado'],
+                condition=models.Q(estado='activo'),
+                name='un_solo_ciclo_activo',
+            ),
+            # La fecha de cierre siempre después de la de inicio (F() compara dos columnas)
+            models.CheckConstraint(
+                condition=models.Q(fecha_fin__gt=models.F('fecha_inicio')),
+                name='ciclo_fecha_fin_despues_de_inicio',
+            ),
+        ]
+
+    def __str__(self):
+        return f"Ciclo {self.nombre} ({self.estado})"
+
+
+class PeriodoAcademico(models.Model):
+    # PROTECT: no se puede borrar un ciclo que tenga periodos (hay que borrar los periodos primero)
+    ciclo = models.ForeignKey(CicloEscolar, on_delete=models.PROTECT, related_name='periodos')
+    nombre = models.CharField(max_length=50)
+    fecha_inicio = models.DateField()
+    fecha_fin = models.DateField()
+    estado = models.CharField(max_length=10, choices=ESTADOS_DE_PERIODO, default='proximo')
+
+    class Meta:
+        ordering = ['fecha_inicio']
+        constraints = [
+            # El nombre no se repite dentro del mismo ciclo ("Primer Parcial" puede existir en cada ciclo)
+            models.UniqueConstraint(fields=['ciclo', 'nombre'], name='periodo_nombre_unico_en_su_ciclo'),
+            # Solo un periodo activo en todo el sistema
+            models.UniqueConstraint(
+                fields=['estado'],
+                condition=models.Q(estado='activo'),
+                name='un_solo_periodo_activo',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(fecha_fin__gt=models.F('fecha_inicio')),
+                name='periodo_fecha_fin_despues_de_inicio',
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.nombre} · {self.ciclo.nombre} ({self.estado})"
