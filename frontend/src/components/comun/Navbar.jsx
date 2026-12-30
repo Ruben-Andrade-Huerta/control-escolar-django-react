@@ -67,7 +67,7 @@
 //   );
 // }
 
-import { CICLO_ESCOLAR } from "../../constantes";
+import { useCicloActivo } from "../../contexto/cicloActivo";
 import { useAuth } from "../../auth/authProvider";
 
 // Texto que se muestra en el badge según el rol que devuelve /api/usuarios/me/
@@ -77,11 +77,12 @@ const NOMBRES_DE_ROL = {
   alumno: "Alumno",
 };
 
-// CICLO_ESCOLAR vive en constantes.js porque también lo usa el Dashboard
+// El ciclo y el periodo activos vienen de la API (CicloActivoProvider)
 
 // Barra superior de todas las páginas (admin, docente y alumno)
 export function Navbar({ titulo }) {
   const { user } = useAuth();
+  const { texto: textoCiclo } = useCicloActivo();
 
   let rol = "";
   if (user) {
@@ -94,8 +95,8 @@ export function Navbar({ titulo }) {
       <h1 className="text-[17px] font-semibold text-text-ccv">{titulo}</h1>
 
       <div className="flex items-center gap-3">
-        {/* Ciclo escolar activo (temporal) */}
-        <h2 className="text-[12px] text-muted-ccv bg-bg-ccv border border-border-ccv px-[13px] py-[5px] rounded-[7px]">{CICLO_ESCOLAR}</h2>
+        {/* Ciclo escolar y periodo activos: "Ciclo 2026–2027 · Primer Parcial" */}
+        <h2 className="text-[12px] text-muted-ccv bg-bg-ccv border border-border-ccv px-[13px] py-[5px] rounded-[7px]">{textoCiclo}</h2>
 
         {/* Rol del usuario autenticado */}
         <h2 className="text-[11px] font-semibold text-white bg-primary-ccv px-3 py-[5px] rounded-[7px]">{rol}</h2>

@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import dayjs from "dayjs";
 import { useAuth } from "../../auth/authProvider";
 import { fetchResumenDashboard } from "../../services/dashboard";
-import { CICLO_ESCOLAR } from "../../constantes";
+import { useCicloActivo } from "../../contexto/cicloActivo";
 import { ROLES } from "./usuariosHelpers";
 import { GraficaAlumnosPorGrupo } from "./GraficaAlumnosPorGrupo";
 import { NumeroBienvenida, TarjetaMetrica, TarjetaPendiente } from "../comun/TarjetasDashboard";
@@ -12,6 +12,7 @@ import { NumeroBienvenida, TarjetaMetrica, TarjetaPendiente } from "../comun/Tar
 
 export function DashboardContent() {
   const { user } = useAuth();
+  const { texto: textoCiclo } = useCicloActivo();
 
   const [resumen, setResumen] = useState(null);
   const [cargando, setCargando] = useState(true);
@@ -93,7 +94,7 @@ export function DashboardContent() {
       <div className="bg-primary-ccv rounded-[14px] px-8 py-6 flex items-center justify-between gap-6">
         <div>
           <h2 className="text-[19px] font-semibold text-white">Hola, {nombre}</h2>
-          <p className="text-[13px] text-white/50 mt-1">Resumen general del sistema · {CICLO_ESCOLAR}</p>
+          <p className="text-[13px] text-white/50 mt-1">Resumen general del sistema · {textoCiclo}</p>
         </div>
         <div className="flex gap-3">
           <NumeroBienvenida numero={alumnos.activos} texto="Alumnos" />
