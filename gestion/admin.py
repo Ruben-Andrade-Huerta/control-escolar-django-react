@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Alumno, Docente, Grupo, GrupoMateria, Materia, Especialidad, CicloEscolar, PeriodoAcademico, Calificacion, Asistencia
+from .models import Alumno, Docente, Grupo, GrupoMateria, Materia, Especialidad, CicloEscolar, PeriodoAcademico, Calificacion, Asistencia, EvaluacionAuditLog
 from usuarios.models import Usuario
 from django import forms
 
@@ -39,3 +39,19 @@ admin.site.register(CicloEscolar)
 admin.site.register(PeriodoAcademico)
 admin.site.register(Calificacion)
 admin.site.register(Asistencia)
+
+
+@admin.register(EvaluacionAuditLog)
+class EvaluacionAuditLogAdmin(admin.ModelAdmin):
+    # La bitácora de auditoría solo se consulta: no se agrega, no se edita y no se borra a mano
+    list_display = ('fecha_hora', 'accion', 'calificacion', 'asistencia', 'valor', 'usuario', 'motivo')
+    list_filter = ('accion',)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
