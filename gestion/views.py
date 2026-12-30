@@ -1,11 +1,14 @@
 from rest_framework import viewsets, status
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, action
 from django.db.models import Subquery, OuterRef, Prefetch, Count, Q
 
 from .serializers import GrupoSerializer, AlumnoSerializer, DocenteSerializer, MateriaSerializer, MateriaAdminSerializer, GrupoMateriaSerializer
-from .models import Grupo, Materia, Alumno, Docente, GrupoMateria
+from .serializers import CicloEscolarSerializer, PeriodoAcademicoSerializer
+from .models import Grupo, Materia, Alumno, Docente, GrupoMateria, CicloEscolar, PeriodoAcademico
+from . import reglas_ciclos
+from .reglas_ciclos import ReglaNoCumplida
 from usuarios.models import Usuario
 
 from usuarios.permissions import IsAdminRole, IsDocenteRole, IsAlumnoRole, ReadOnly
@@ -443,3 +446,129 @@ def resumen_alumno(request):
         'grupo': grupo,
         'materias': materias,
     })
+
+
+# ===============================================
+# Ciclos escolares y periodos académicos
+
+def _respuesta_regla(error):
+    # Una regla no cumplida (ver reglas_ciclos.py) se responde como error 400 con su mensaje
+    return Response({"detail": error.mensaje}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class CicloEscolarView(viewsets.ModelViewSet):
+    serializer_class = CicloEscolarSerializer
+    queryset = CicloEscolar.objects.all()
+    permission_classes = [IsAuthenticated]
+
+    def get_permissions(self):
+        # Ver: cualquier usuario con sesión. Crear, editar, borrar, activar y cerrar: solo admin
+        if self.action in ['list', 'retrieve']:
+            return [IsAuthenticated()]
+        return [IsAuthenticated(), IsAdminRole()]
+
+    def destroy(self, request, *args, **kwargs):
+        # Eliminar protegido: solo si está "Próximo" y no tiene periodos (decisión del 29 dic 2026)
+        ciclo = self.get_object()
+        if ciclo.estado != 'proximo':
+            return Response(
+                {"detail": f"Solo se puede eliminar un ciclo en estado Próximo. El ciclo {ciclo.nombre} está {ciclo.get_estado_display().lower()}."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        total_periodos = ciclo.periodos.count()
+        if total_periodos > 0:
+            return Response(
+                {"detail": f"No se puede eliminar el ciclo {ciclo.nombre}: tiene {total_periodos} periodo(s). Elimínalos primero."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return super().destroy(request, *args, **kwargs)
+
+    # POST /api/gestion/ciclos/<id>/activar/
+    @action(detail=True, methods=['post'])
+    def activar(self, request, pk=None):
+        ciclo = self.get_object()
+        try:
+            reglas_ciclos.activar_ciclo(ciclo)
+        except ReglaNoCumplida as error:
+            return _respuesta_regla(error)
+        return Response(self.get_serializer(ciclo).data)
+
+    # POST /api/gestion/ciclos/<id>/cerrar/
+    @action(detail=True, methods=['post'])
+    def cerrar(self, request, pk=None):
+        ciclo = self.get_object()
+        try:
+            reglas_ciclos.cerrar_ciclo(ciclo)
+        except ReglaNoCumplida as error:
+            return _respuesta_regla(error)
+        return Response(self.get_serializer(ciclo).data)
+
+
+class PeriodoAcademicoView(viewsets.ModelViewSet):
+    serializer_class = PeriodoAcademicoSerializer
+    queryset = PeriodoAcademico.objects.all()
+    permission_classes = [IsAuthenticated]
+
+    def get_permissions(self):
+        if self.action in ['list', 'retrieve']:
+            return [IsAuthenticated()]
+        return [IsAuthenticated(), IsAdminRole()]
+
+    def get_queryset(self):
+        periodos = PeriodoAcademico.objects.all().select_related('ciclo')
+        # ?ciclo=<id>: solo los periodos de ese ciclo
+        ciclo_id = self.request.query_params.get('ciclo')
+        if ciclo_id:
+            periodos = periodos.filter(ciclo_id=ciclo_id)
+        return periodos
+
+    def destroy(self, request, *args, **kwargs):
+        # Eliminar protegido: solo si está "Próximo".
+        # Futuro (bloques 3–5): además, sin calificaciones ni asistencias (on_delete=PROTECT)
+        periodo = self.get_object()
+        if periodo.estado != 'proximo':
+            return Response(
+                {"detail": f"Solo se puede eliminar un periodo en estado Próximo. {periodo.nombre} está {periodo.get_estado_display().lower()}."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return super().destroy(request, *args, **kwargs)
+
+    # POST /api/gestion/periodos/<id>/activar/
+    @action(detail=True, methods=['post'])
+    def activar(self, request, pk=None):
+        periodo = self.get_object()
+        try:
+            reglas_ciclos.activar_periodo(periodo)
+        except ReglaNoCumplida as error:
+            return _respuesta_regla(error)
+        return Response(self.get_serializer(periodo).data)
+
+    # POST /api/gestion/periodos/<id>/cerrar/
+    @action(detail=True, methods=['post'])
+    def cerrar(self, request, pk=None):
+        periodo = self.get_object()
+        try:
+            reglas_ciclos.cerrar_periodo(periodo)
+        except ReglaNoCumplida as error:
+            return _respuesta_regla(error)
+        return Response(self.get_serializer(periodo).data)
+
+
+# GET /api/gestion/ciclo-activo/  (cualquier usuario con sesión; lo usará el navbar)
+# Regresa { ciclo: {...} o null, periodo: {...} o null }
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def ciclo_activo(request):
+    ciclo = CicloEscolar.objects.filter(estado='activo').first()
+    periodo = PeriodoAcademico.objects.filter(estado='activo').select_related('ciclo').first()
+
+    datos_ciclo = None
+    if ciclo:
+        datos_ciclo = CicloEscolarSerializer(ciclo).data
+
+    datos_periodo = None
+    if periodo:
+        datos_periodo = PeriodoAcademicoSerializer(periodo).data
+
+    return Response({'ciclo': datos_ciclo, 'periodo': datos_periodo})
+

@@ -1,5 +1,6 @@
 from rest_framework import serializers
-from .models import Grupo, Materia, Docente, Alumno, GrupoMateria
+from .models import Grupo, Materia, Docente, Alumno, GrupoMateria, CicloEscolar, PeriodoAcademico
+from .reglas_ciclos import se_enciman, formatear_fecha
 from usuarios.serializers import UsuarioSerializer
 
 class GrupoSerializer(serializers.ModelSerializer):
@@ -163,3 +164,172 @@ class GrupoMateriaSerializer(serializers.ModelSerializer):
     class Meta:
         model = GrupoMateria
         fields = ['id', 'grupo', 'materia', 'docente', 'is_active']
+
+
+# ===============================================
+# Ciclos escolares y periodos académicos
+
+# Mensajes en español para los campos de fecha (los de DRF vienen en inglés)
+MENSAJES_FECHA = {
+    'required': 'La fecha es obligatoria.',
+    'null': 'La fecha es obligatoria.',
+    'invalid': 'Fecha inválida. Usa el formato AAAA-MM-DD.',
+}
+
+MENSAJES_NOMBRE = {
+    'required': 'El nombre es obligatorio.',
+    'blank': 'El nombre es obligatorio.',
+}
+
+
+def tomar_valor(datos, instancia, campo):
+    # Al editar con PATCH pueden faltar campos: se usa el que ya tiene guardado
+    if campo in datos:
+        return datos[campo]
+    if instancia is not None:
+        return getattr(instancia, campo)
+    return None
+
+
+class CicloEscolarSerializer(serializers.ModelSerializer):
+    total_periodos = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CicloEscolar
+        fields = ['id', 'nombre', 'fecha_inicio', 'fecha_fin', 'estado', 'total_periodos']
+        # El estado solo cambia con las acciones activar y cerrar
+        read_only_fields = ['estado']
+        # Se quitan los validadores automáticos (mensajes en inglés); se revisa todo en validate()
+        validators = []
+        extra_kwargs = {
+            'nombre': {'validators': [], 'error_messages': MENSAJES_NOMBRE},
+            'fecha_inicio': {'error_messages': MENSAJES_FECHA},
+            'fecha_fin': {'error_messages': MENSAJES_FECHA},
+        }
+
+    def get_total_periodos(self, ciclo):
+        return ciclo.periodos.count()
+
+    def validate(self, datos):
+        ciclo = self.instance
+
+        # 1. Lo cerrado ya no se modifica
+        if ciclo is not None and ciclo.estado == 'cerrado':
+            raise serializers.ValidationError(f"El ciclo {ciclo.nombre} está cerrado y ya no se puede modificar.")
+
+        nombre = tomar_valor(datos, ciclo, 'nombre').strip()
+        inicio = tomar_valor(datos, ciclo, 'fecha_inicio')
+        fin = tomar_valor(datos, ciclo, 'fecha_fin')
+
+        if not nombre:
+            raise serializers.ValidationError({'nombre': 'El nombre es obligatorio.'})
+        datos['nombre'] = nombre
+
+        # 2. El nombre no se repite (sin importar mayúsculas)
+        repetidos = CicloEscolar.objects.filter(nombre__iexact=nombre)
+        if ciclo is not None:
+            repetidos = repetidos.exclude(pk=ciclo.pk)
+        if repetidos.exists():
+            # Se muestra el nombre como ya está guardado (con sus mayúsculas)
+            raise serializers.ValidationError({'nombre': f"Ya existe el ciclo {repetidos.first().nombre}."})
+
+        # 3. Cierre después del inicio
+        if fin <= inicio:
+            raise serializers.ValidationError({'fecha_fin': 'La fecha de cierre debe ser posterior a la de inicio.'})
+
+        # 4. No se encima con otro ciclo
+        otros = CicloEscolar.objects.all()
+        if ciclo is not None:
+            otros = otros.exclude(pk=ciclo.pk)
+        for otro in otros:
+            if se_enciman(inicio, fin, otro.fecha_inicio, otro.fecha_fin):
+                raise serializers.ValidationError(
+                    f"Las fechas se enciman con el ciclo {otro.nombre} "
+                    f"({formatear_fecha(otro.fecha_inicio)} – {formatear_fecha(otro.fecha_fin)})."
+                )
+
+        # 5. Al cambiar las fechas de un ciclo, sus periodos deben seguir quedando dentro
+        if ciclo is not None:
+            for periodo in ciclo.periodos.all():
+                if periodo.fecha_inicio < inicio or periodo.fecha_fin > fin:
+                    raise serializers.ValidationError(
+                        f"El periodo {periodo.nombre} quedaría fuera de las nuevas fechas del ciclo."
+                    )
+
+        return datos
+
+
+class PeriodoAcademicoSerializer(serializers.ModelSerializer):
+    ciclo_nombre = serializers.CharField(source='ciclo.nombre', read_only=True)
+
+    class Meta:
+        model = PeriodoAcademico
+        fields = ['id', 'ciclo', 'ciclo_nombre', 'nombre', 'fecha_inicio', 'fecha_fin', 'estado']
+        read_only_fields = ['estado']
+        validators = []
+        extra_kwargs = {
+            'ciclo': {'error_messages': {
+                'required': 'Indica a qué ciclo pertenece el periodo.',
+                'null': 'Indica a qué ciclo pertenece el periodo.',
+                'does_not_exist': 'El ciclo indicado no existe.',
+            }},
+            'nombre': {'error_messages': MENSAJES_NOMBRE},
+            'fecha_inicio': {'error_messages': MENSAJES_FECHA},
+            'fecha_fin': {'error_messages': MENSAJES_FECHA},
+        }
+
+    def validate(self, datos):
+        periodo = self.instance
+
+        # 1. Lo cerrado ya no se modifica
+        if periodo is not None and periodo.estado == 'cerrado':
+            raise serializers.ValidationError(f"El periodo {periodo.nombre} está cerrado y ya no se puede modificar.")
+
+        # 2. Un periodo no se cambia de ciclo
+        if periodo is not None and 'ciclo' in datos and datos['ciclo'].pk != periodo.ciclo_id:
+            raise serializers.ValidationError({'ciclo': 'Un periodo no se puede cambiar de ciclo.'})
+
+        ciclo = tomar_valor(datos, periodo, 'ciclo')
+        nombre = tomar_valor(datos, periodo, 'nombre').strip()
+        inicio = tomar_valor(datos, periodo, 'fecha_inicio')
+        fin = tomar_valor(datos, periodo, 'fecha_fin')
+
+        if not nombre:
+            raise serializers.ValidationError({'nombre': 'El nombre es obligatorio.'})
+        datos['nombre'] = nombre
+
+        # 3. No se agregan ni modifican periodos de un ciclo cerrado
+        if ciclo.estado == 'cerrado':
+            raise serializers.ValidationError(f"El ciclo {ciclo.nombre} está cerrado; ya no se pueden agregar ni modificar periodos.")
+
+        # 4. El nombre no se repite dentro del mismo ciclo
+        repetidos = PeriodoAcademico.objects.filter(ciclo=ciclo, nombre__iexact=nombre)
+        if periodo is not None:
+            repetidos = repetidos.exclude(pk=periodo.pk)
+        if repetidos.exists():
+            raise serializers.ValidationError({'nombre': f"El ciclo {ciclo.nombre} ya tiene un periodo llamado {repetidos.first().nombre}."})
+
+        # 5. Cierre después del inicio
+        if fin <= inicio:
+            raise serializers.ValidationError({'fecha_fin': 'La fecha de cierre debe ser posterior a la de inicio.'})
+
+        # 6. Dentro de las fechas de su ciclo (decisión del 29 dic 2026)
+        if inicio < ciclo.fecha_inicio or fin > ciclo.fecha_fin:
+            raise serializers.ValidationError(
+                f"Las fechas deben quedar dentro del ciclo {ciclo.nombre} "
+                f"({formatear_fecha(ciclo.fecha_inicio)} – {formatear_fecha(ciclo.fecha_fin)})."
+            )
+
+        # 7. No se encima con otro periodo del mismo ciclo
+        otros = PeriodoAcademico.objects.filter(ciclo=ciclo)
+        if periodo is not None:
+            otros = otros.exclude(pk=periodo.pk)
+        for otro in otros:
+            if se_enciman(inicio, fin, otro.fecha_inicio, otro.fecha_fin):
+                raise serializers.ValidationError(
+                    f"Las fechas se enciman con {otro.nombre} "
+                    f"({formatear_fecha(otro.fecha_inicio)} – {formatear_fecha(otro.fecha_fin)})."
+                )
+
+        return datos
+
