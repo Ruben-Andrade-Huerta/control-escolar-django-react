@@ -318,3 +318,62 @@ class Asistencia(models.Model):
 
     def __str__(self):
         return f"{self.alumno} · {self.grupo_materia.materia} · {self.fecha}: {self.estado}"
+
+
+# ===============================================
+# Bitácora de auditoría de calificaciones y asistencias
+# Cada creación o anulación deja aquí un registro que NO se puede modificar ni borrar.
+# Se escribe desde gestion/servicio_evaluaciones.py, en la misma transacción que el cambio.
+
+class EvaluacionAuditLog(models.Model):
+    ACCIONES = (
+        ('creacion', 'Creación'),
+        ('anulacion', 'Anulación'),
+    )
+
+    accion = models.CharField(max_length=10, choices=ACCIONES)
+
+    # Exactamente UNA de las dos va llena (lo revisa el CheckConstraint de abajo)
+    calificacion = models.ForeignKey(
+        Calificacion, on_delete=models.PROTECT, null=True, blank=True, related_name='auditoria'
+    )
+    asistencia = models.ForeignKey(
+        Asistencia, on_delete=models.PROTECT, null=True, blank=True, related_name='auditoria'
+    )
+
+    # Quién y cuándo
+    usuario = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name='acciones_de_evaluacion')
+    fecha_hora = models.DateTimeField(auto_now_add=True)
+
+    # Foto del valor en ese momento ("8.75" o "retardo"), para leer la bitácora sin buscar más tablas
+    valor = models.CharField(max_length=20)
+    motivo = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ['-fecha_hora']
+        constraints = [
+            # O es de una calificación, o de una asistencia; nunca de las dos ni de ninguna.
+            # Se escribe como "(calificación sí y asistencia no) O (calificación no y asistencia sí)"
+            models.CheckConstraint(
+                condition=(
+                    models.Q(calificacion__isnull=False, asistencia__isnull=True)
+                    | models.Q(calificacion__isnull=True, asistencia__isnull=False)
+                ),
+                name='auditoria_de_calificacion_o_asistencia',
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        # Solo se puede CREAR. Si ya tiene pk (ya existe), es un intento de modificarlo.
+        if self.pk is not None:
+            raise ValidationError('La bitácora de auditoría no se puede modificar.')
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError('La bitácora de auditoría no se puede borrar.')
+
+    def __str__(self):
+        que = 'Asistencia'
+        if self.calificacion_id:
+            que = 'Calificación'
+        return f"{self.fecha_hora:%d/%m/%Y %H:%M} · {self.get_accion_display()} de {que} · {self.valor} · {self.usuario}"
