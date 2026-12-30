@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../../auth/authProvider";
 import { fetchResumenDocente } from "../../services/dashboard";
-import { CICLO_ESCOLAR } from "../../constantes";
+import { useCicloActivo } from "../../contexto/cicloActivo";
 import { TURNOS } from "../admin/gruposHelpers";
 import { NumeroBienvenida, TarjetaPendiente } from "../comun/TarjetasDashboard";
 
@@ -20,6 +20,7 @@ function EtiquetaTurno({ turno }) {
 
 export function DashboardDocenteContent() {
   const { user } = useAuth();
+  const { texto: textoCiclo } = useCicloActivo();
 
   const [resumen, setResumen] = useState(null);
   const [cargando, setCargando] = useState(true);
@@ -71,7 +72,7 @@ export function DashboardDocenteContent() {
         <div>
           <h2 className="text-[19px] font-semibold text-white">Hola, {user.first_name}</h2>
           <p className="text-[13px] text-white/50 mt-1">
-            {textoNumero} · {CICLO_ESCOLAR}
+            {textoNumero} · {textoCiclo}
           </p>
         </div>
         <div className="flex gap-3">

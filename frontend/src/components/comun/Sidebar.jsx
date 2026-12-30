@@ -37,7 +37,7 @@ const MENU_ADMIN = [
       { label: "Evaluaciones", path: "/admin/evaluaciones", icon: AcademicCapIcon, disponible: false },
       { label: "Asistencias", path: "/admin/asistencias", icon: ClockIcon, disponible: false },
       { label: "Reportes", path: "/admin/reportes", icon: DocumentChartBarIcon, disponible: false },
-      { label: "Periodos", path: "/admin/periodos", icon: CalendarDaysIcon, disponible: false },
+      { label: "Ciclos y periodos", path: "/admin/periodos", icon: CalendarDaysIcon, disponible: true },
     ],
   },
   {

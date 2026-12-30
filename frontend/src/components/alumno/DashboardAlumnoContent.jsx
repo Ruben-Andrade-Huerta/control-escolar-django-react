@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../../auth/authProvider";
 import { fetchResumenAlumno } from "../../services/dashboard";
-import { CICLO_ESCOLAR } from "../../constantes";
+import { useCicloActivo } from "../../contexto/cicloActivo";
 import { TURNOS } from "../admin/gruposHelpers";
 import { NumeroBienvenida, TarjetaPendiente } from "../comun/TarjetasDashboard";
 
 export function DashboardAlumnoContent() {
   const { user } = useAuth();
+  const { texto: textoCiclo } = useCicloActivo();
 
   const [resumen, setResumen] = useState(null);
   const [cargando, setCargando] = useState(true);
@@ -58,7 +59,7 @@ export function DashboardAlumnoContent() {
     }
     partes.push(`Turno ${turno}`);
   }
-  partes.push(CICLO_ESCOLAR);
+  partes.push(textoCiclo);
   const lineaDatos = partes.join(" · ");
 
   let textoGrupo = "—";
